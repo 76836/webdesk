@@ -14,12 +14,10 @@ const BUILTIN = [
   { id: 'settings', name: 'Settings', url: './settings.html', glyph: '⚙️', iconUrl: '../../images/icons/settings.png' },
   { id: 'files', name: 'Files', url: '../../v4/apps/files.html', glyph: '📁', iconUrl: '../../images/icons/files.png' },
   { id: 'appmaker', name: 'AppCenter', url: '../../v4/apps/appmaker.html', glyph: '🧩', iconUrl: 'https://76836.github.io/AppCenter/apple-touch-icon.png' },
-  { id: 'jsconsole', name: 'JS Console', url: '../../v4/apps/jsconsole.html', glyph: '>_', iconUrl: null },
-  { id: 'camera', name: 'Camera', url: './apps/camera.html', glyph: '📷', iconUrl: null },
-  { id: 'gallery', name: 'Gallery', url: './apps/gallery.html', glyph: '🖼', iconUrl: null }
+  { id: 'jsconsole', name: 'JS Console', url: '../../v4/apps/jsconsole.html', glyph: '>_', iconUrl: null }
 ];
-const DEFAULT_LAYOUT = { pages: [['search', 'settings', 'files', 'camera', 'gallery'], ['appmaker', 'jsconsole']] };
-const DEFAULT_DOCK = ['settings', 'appmaker', 'camera', 'files'];
+const DEFAULT_LAYOUT = { pages: [['search', 'settings', 'files'], ['appmaker', 'jsconsole']] };
+const DEFAULT_DOCK = ['settings', 'appmaker', 'files'];
 const NOTIF_KEY = 'webdesk.mobile.v1.notifications';
 const NOTIF_MAX = 40;
 
@@ -347,20 +345,78 @@ function loadQs() {
 function saveQs(s) { localStorage.setItem(STORAGE_KEYS.qs, JSON.stringify(s)); }
 function setTile(id, on) {
   const el = document.getElementById('tile-' + id);
-  if (el) el.classList.toggle('active', !!on);
-  const sub = el && el.querySelector('[data-sub]');
+  if (!el) return;
+  el.classList.toggle('active', !!on);
+  el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const sub = el.querySelector('[data-sub]');
   if (sub) sub.textContent = on ? 'On' : 'Off';
 }
 function initQsTiles() {
   const s = loadQs();
-  ['wifi', 'bt', 'rotation', 'airplane', 'dnd', 'torch', 'dark', 'hotspot', 'location', 'fullscreen'].forEach((k) => {
-    if (s[k] == null && (k === 'wifi' || k === 'bt' || k === 'rotation')) s[k] = true;
-    setTile(k, !!s[k]);
-  });
+  // Only real toggles — defaults
+  if (s.wifi == null) s.wifi = true;
+  if (s.bt == null) s.bt = true;
+  if (s.rotation == null) s.rotation = true;
+  ['wifi', 'bt', 'rotation', 'airplane', 'dnd', 'dark', 'fullscreen'].forEach((k) => setTile(k, !!s[k]));
   saveQs(s);
+
+  // Orientation lock via Screen Orientation API when available
+  async function applyRotation(allow) {
+    try {
+      if (!allow && screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock(screen.orientation.type || 'portrait-primary');
+      } else if (allow && screen.orientation && screen.orientation.unlock) {
+        screen.orientation.unlock();
+      }
+    } catch (_) {}
+  }
+  applyRotation(!!s.rotation);
+
   document.querySelectorAll('[data-tile]').forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
     btn.addEventListener('click', async () => {
       const id = btn.dataset.tile;
+      if (id === 'camera') {
+        closeShades();
+        // open installed camera or absolute mobile path
+        const a = app('camera');
+        if (a) openApp('camera');
+        else {
+          // try open via temporary catalog entry
+          catalog.push({ id: 'camera', name: 'Camera', url: './apps/camera.html', glyph: 'cam', fromStore: false });
+          openApp('camera');
+        }
+        return;
+      }
+      if (id === 'settings') {
+        closeShades();
+        openApp('settings');
+        return;
+      }
+      if (id === 'flashlight') {
+        // Torch via camera track if possible
+        try {
+          const st = loadQs();
+          const next = !st.flashlight;
+          if (!window.__wdTorchStream) {
+            window.__wdTorchStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          }
+          const track = window.__wdTorchStream.getVideoTracks()[0];
+          const caps = track.getCapabilities && track.getCapabilities();
+          if (caps && caps.torch) {
+            await track.applyConstraints({ advanced: [{ torch: next }] });
+            st.flashlight = next;
+            saveQs(st);
+            setTile('flashlight', next);
+          } else {
+            shellLog('warn', 'qs', 'Torch not supported on this device');
+          }
+        } catch (e) {
+          shellLog('warn', 'qs', 'Flashlight: ' + (e.message || e));
+        }
+        return;
+      }
       const st = loadQs();
       const next = !st[id];
       st[id] = next;
@@ -370,20 +426,21 @@ function initQsTiles() {
         try {
           if (next && !document.fullscreenElement) await document.documentElement.requestFullscreen();
           else if (!next && document.fullscreenElement) await document.exitFullscreen();
-        } catch (_) {}
+        } catch (_) { st.fullscreen = !!document.fullscreenElement; saveQs(st); setTile('fullscreen', st.fullscreen); }
       }
+      if (id === 'rotation') applyRotation(next);
       if (id === 'dark') {
-        document.documentElement.style.filter = next ? '' : '';
-        shell.style.filter = next ? shell.style.filter : shell.style.filter;
+        document.documentElement.classList.toggle('wd-force-dark', next);
+        shell.classList.toggle('wd-force-dark', next);
       }
       if (id === 'airplane') {
-        st.wifi = !next && st.wifi;
-        st.bt = !next && st.bt;
+        if (next) { st.wifi = false; st.bt = false; }
         saveQs(st);
         setTile('wifi', !!st.wifi);
         setTile('bt', !!st.bt);
       }
       if (id === 'dnd') {
+        window.__wdDnd = next;
         shellLog('info', 'qs', next ? 'Do Not Disturb on' : 'Do Not Disturb off');
       }
       updateStatusBarChrome();
@@ -473,7 +530,7 @@ function pushNotif(n) {
   try {
     window.WebDeskLog && window.WebDeskLog.write(item.level === 'error' ? 'error' : 'info', item.source || 'notify', item.title + (item.body ? ' — ' + item.body : ''));
   } catch (_) {}
-  showNotifBanner(item);
+  if (!(window.__wdDnd || loadQs().dnd)) showNotifBanner(item);
   return item;
 }
 function showNotifBanner(item) {
@@ -517,7 +574,7 @@ function renderNotifs() {
   const bar = document.getElementById('status-bar');
   if (!listEl) return;
   const list = loadNotifs();
-  if (bar) bar.setAttribute('data-has-notifs', list.length ? '1' : '0');
+  if (bar) bar.setAttribute('data-has-notifs', '0');
   if (!list.length) {
     listEl.innerHTML = '<p class="cc-notify-empty">No notifications</p>';
     return;
@@ -623,12 +680,15 @@ function bind() {
   if (clearBtn) clearBtn.addEventListener('click', (e) => { e.stopPropagation(); clearNotifs(); });
 
   if (wallpaperSelect) wallpaperSelect.addEventListener('change', (e) => setWallpaper(e.target.value));
-  document.addEventListener('click', (e) => {
+  document.addEventListener('pointerdown', (e) => {
     const ns = document.getElementById('notif-shade');
-    if (ns && !ns.classList.contains('hidden') && !ns.contains(e.target) && !statusBar.contains(e.target)) closeShades();
-    if (!ccEl.classList.contains('hidden') && !ccEl.contains(e.target) && !statusBar.contains(e.target)) closeShades();
-    if (!e.target.closest('#app-context-menu') && !e.target.closest('.app-icon')) hideAppMenu();
-  });
+    const t = e.target;
+    const inShade = (ns && ns.contains(t)) || (ccEl && ccEl.contains(t));
+    const inBar = statusBar && statusBar.contains(t);
+    const inBanner = t.closest && t.closest('#notif-banner');
+    if (!inShade && !inBar && !inBanner) closeShades();
+    if (!t.closest('#app-context-menu') && !t.closest('.app-icon')) hideAppMenu();
+  }, true);
   pagesEl.addEventListener('scroll', () => {
     const i = Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.clientWidth));
     [...pageDotsEl.children].forEach((d, idx) => d.classList.toggle('active', idx === i));

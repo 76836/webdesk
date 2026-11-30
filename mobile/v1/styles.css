@@ -300,13 +300,7 @@ html, body {
 .cc-notify-item .n-title { font-weight: 600; font-size: 13px; }
 .cc-notify-item .n-body { font-size: 12px; opacity: 0.85; word-break: break-word; }
 .cc-notify-item .n-time { font-size: 11px; opacity: 0.5; }
-.status-bar[data-has-notifs="1"]::after {
-  content: '';
-  width: 7px; height: 7px; border-radius: 50%;
-  background: #ff8a80;
-  margin-left: 6px;
-  box-shadow: 0 0 0 2px rgba(255,138,128,0.25);
-}
+
 
 
 /* Context menu (long-press app) */
@@ -389,10 +383,7 @@ html, body {
   background: #fff;
 }
 .sb-batt-pct { font-size: 11px; font-weight: 600; min-width: 28px; }
-.status-bar[data-has-notifs="1"] .sb-time::after {
-  content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px;
-  border-radius: 50%; background: #ff8a80; vertical-align: middle;
-}
+
 
 /* ===== Notification shade (iOS left / full list) ===== */
 .notif-shade, .control-center {
@@ -482,3 +473,63 @@ html, body {
 .notif-banner.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
 .notif-banner .nb-title { font-weight: 600; font-size: 13px; }
 .notif-banner .nb-body { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+
+
+/* Status bar above cutout — bar sits in the unsafe/notch band */
+.phone-shell.status-above-cutout {
+  --status-h: max(env(safe-area-inset-top, 0px), 28px);
+}
+.phone-shell.status-above-cutout .status-bar {
+  top: 0 !important;
+  left: 0; right: 0;
+  height: var(--status-h) !important;
+  min-height: var(--status-h) !important;
+  padding: 0 14px !important;
+  align-items: flex-end !important;
+  padding-bottom: 4px !important;
+  box-sizing: border-box;
+}
+.phone-shell.status-above-cutout .home,
+.phone-shell.status-above-cutout .app-layer,
+.phone-shell.status-above-cutout .recents {
+  padding-top: var(--status-h) !important;
+}
+/* Apps never draw under the status bar */
+.app-layer {
+  padding-top: calc(28px + var(--safe-top)) !important;
+}
+.phone-shell:not(.status-above-cutout) .app-layer {
+  padding-top: calc(28px + var(--safe-top)) !important;
+}
+.app-host {
+  height: 100%;
+  box-sizing: border-box;
+}
+.app-host iframe {
+  background: #000;
+}
+
+/* Landscape shades */
+@media (orientation: landscape) {
+  .notif-shade, .control-center {
+    left: 50% !important;
+    right: auto !important;
+    width: min(420px, 56vw) !important;
+    max-height: min(92vh, 100dvh - 16px) !important;
+    top: 8px !important;
+    transform: translateX(-50%);
+  }
+  .control-center {
+    left: auto !important;
+    right: 12px !important;
+    transform: none;
+  }
+  .notif-shade {
+    left: 12px !important;
+    transform: none;
+  }
+  .qs-grid { grid-template-columns: repeat(4, 1fr) !important; }
+  .cc-top-row { grid-template-columns: 1fr 1fr !important; }
+}
+.qs-tile svg, .cc-ico svg { display: block; margin: 0 auto; }
+.qs-tile.qs-action.active { background: rgba(255,255,255,0.1); color: #fff; }

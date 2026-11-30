@@ -94,18 +94,44 @@
     } catch (_) {}
     return { id, name, folder: 'home/Camera' };
   }
-  async function listImages() {
-    const f = await loadIdb();
+  function collectImagesFromFs(f, out, seen) {
     ensureHome(f);
-    const out = [];
     Object.values(f).forEach((item) => {
       if (!item || item.type !== 'file' || item.trash) return;
-      const c = item.content || '';
-      const n = (item.name || '').toLowerCase();
-      if (c.startsWith('data:image') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(n)) {
-        out.push(item);
+      let c = item.content || '';
+      if (item.isLegacy) {
+        try { c = localStorage.getItem(item.name) || c; } catch (_) {}
       }
+      const n = (item.name || '').toLowerCase();
+      const isImg = (typeof c === 'string' && c.startsWith('data:image')) ||
+        /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(n) ||
+        (typeof c === 'string' && /^https?:/i.test(c) && /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(c));
+      if (!isImg) return;
+      const key = item.id || (n + c.slice(0, 64));
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ ...item, content: c });
     });
+  }
+  async function listImages() {
+    const out = [];
+    const seen = new Set();
+    try { collectImagesFromFs(await loadIdb(), out, seen); } catch (_) {}
+    try { collectImagesFromFs(loadLocal(), out, seen); } catch (_) {}
+    // Also scan raw localStorage for data:image blobs (legacy Files)
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k === 'cf4') continue;
+        const v = localStorage.getItem(k) || '';
+        if (typeof v === 'string' && v.startsWith('data:image')) {
+          const key = 'ls:' + k;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ id: key, name: k.split('/').pop() || k, type: 'file', content: v, date: 0 });
+        }
+      }
+    } catch (_) {}
     out.sort((a, b) => (b.date || 0) - (a.date || 0));
     return out;
   }

@@ -76,12 +76,13 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       const img = document.createElement('img');
-      img.src = it.content;
+      img.src = it.content || it.url || '';
+      img.onerror = () => { btn.style.opacity = '0.3'; };
       img.alt = it.name || '';
       img.loading = 'lazy';
       btn.appendChild(img);
       btn.addEventListener('click', () => {
-        full.src = it.content;
+        full.src = it.content || it.url || '';
         nameEl.textContent = it.name || '';
         viewer.classList.add('open');
       });
