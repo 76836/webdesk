@@ -532,7 +532,15 @@ function bind() {
     if (d.type === 'webdesk:set-verbose') localStorage.setItem(STORAGE_KEYS.verbose, d.value ? '1' : '0');
     if (d.type === 'webdesk:open-app' && d.id) openApp(d.id);
     if (d.type === 'webdesk:notifs-cleared') { clearNotifs(); }
-    if (d.type === 'registerApp' || d.type === 'unregisterApp') setTimeout(() => { rebuildCatalog(); renderHome(); }, 40);
+    if (d.type === 'registerApp' || d.type === 'unregisterApp') {
+      if (d.type === 'unregisterApp' && d.appId === '*') {
+        try {
+          localStorage.setItem('WebDesk_custom_apps', '[]');
+          localStorage.setItem('WebDesk_apps', '[]');
+        } catch (_) {}
+      }
+      setTimeout(() => { rebuildCatalog(); renderHome(); }, 40);
+    }
   });
 
   // App context menu actions

@@ -31,7 +31,7 @@
   }
   header h1 { margin: 0; font-size: 1.75rem; font-weight: 500; letter-spacing: -0.02em; }
   header p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
-  main { padding: 8px 16px 40px; display: grid; gap: 18px; }
+  main { padding: 8px 16px 48px; display: grid; gap: 18px; }
   .group { display: grid; gap: 2px; }
   .group-title {
     margin: 0 12px 8px; font-size: 0.72rem; font-weight: 600;
@@ -47,15 +47,16 @@
     border: 0; width: 100%; text-align: left; background: transparent; color: inherit;
     font: inherit; cursor: pointer;
   }
-  .row + .row { border-top: 1px solid var(--outline); }
+  .row + .row, .card > .pad + .row { border-top: 1px solid var(--outline); }
   .row:active { background: var(--surface2); }
   .row .label { display: grid; gap: 2px; }
   .row .label strong { font-weight: 500; }
   .row .label span { color: var(--muted); font-size: 0.85rem; }
   .row .trail { color: var(--muted); font-size: 0.9rem; }
+  .pad { padding: 12px 16px 16px; }
   .switch {
     width: 48px; height: 28px; border-radius: 999px; border: 0;
-    background: #3c4758; position: relative; cursor: pointer;
+    background: #3c4758; position: relative; cursor: pointer; flex-shrink: 0;
   }
   .switch.on { background: var(--primary); }
   .switch::after {
@@ -78,6 +79,27 @@
   .btn.danger { background: #5c2b2b; color: var(--danger); }
   .stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .mono { font-family: ui-monospace, monospace; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+  .wall-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px;
+  }
+  .wall-item {
+    aspect-ratio: 16/10; border-radius: 14px; background-size: cover; background-position: center;
+    border: 2px solid transparent; cursor: pointer;
+  }
+  .wall-item.active { border-color: var(--primary); }
+  .wall-drop {
+    margin-top: 10px; padding: 18px; border-radius: 14px; text-align: center;
+    border: 1px dashed var(--outline); color: var(--muted); font-size: 0.9rem;
+  }
+  .wall-drop.drag { border-color: var(--primary); color: var(--primary); }
+  .info-rows { display: grid; gap: 8px; font-size: 13px; }
+  .info-rows div { display: flex; justify-content: space-between; gap: 12px; }
+  .info-rows .k { color: var(--muted); }
+  .info-rows .v { text-align: right; word-break: break-all; }
+  .app-list { display: grid; gap: 0; }
+  .app-list .row { min-height: 52px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); font-size: 0.85rem; margin: 0; }
 </style>
 </head>
 <body>
@@ -94,15 +116,25 @@
           <input id="brightness" type="range" min="35" max="110" value="100" />
         </div>
         <button type="button" class="row" id="btnWallpaper">
-          <div class="label"><strong>Wallpaper</strong><span>URL or built-in name</span></div>
+          <div class="label"><strong>Wallpaper</strong><span>Built-ins, upload, URL, Files</span></div>
           <span class="trail">›</span>
         </button>
-        <div id="wallPanel" hidden style="padding:12px 16px 16px">
-          <input id="wallUrl" type="url" placeholder="https://… or water / foreshadowing / default" />
+        <div id="wallPanel" class="pad hidden">
+          <p class="muted">Same system as desktop WebDesk — picks write localStorage.wallpaper</p>
           <div class="stack">
-            <button type="button" class="btn" id="wallApply">Apply</button>
+            <label class="btn ghost" style="display:inline-block">
+              Upload
+              <input type="file" id="wallpaper-upload" accept="image/*,video/*" hidden />
+            </label>
             <button type="button" class="btn ghost" id="wallDefault">Default</button>
+            <button type="button" class="btn ghost" id="wallRefresh">Refresh list</button>
           </div>
+          <div class="wall-drop" id="wallpaper-drop">Drop image/video here</div>
+          <input id="wallUrl" type="url" placeholder="Or paste image/video URL…" />
+          <div class="stack">
+            <button type="button" class="btn" id="wallApply">Apply URL</button>
+          </div>
+          <div class="wall-grid" id="wallpaper-grid"></div>
         </div>
       </div>
     </section>
@@ -118,6 +150,43 @@
     </section>
 
     <section class="group">
+      <div class="group-title">Apps</div>
+      <div class="card">
+        <button type="button" class="row" id="btnAppCenter">
+          <div class="label"><strong>App Center</strong><span>Install apps &amp; Siloxane packages</span></div>
+          <span class="trail">›</span>
+        </button>
+        <button type="button" class="row" id="btnToggleApps">
+          <div class="label"><strong>Installed apps</strong><span>Uninstall store / custom apps</span></div>
+          <span class="trail">›</span>
+        </button>
+        <div id="appsPanel" class="app-list hidden"></div>
+        <button type="button" class="row" id="btnClearRecents">
+          <div class="label"><strong>Clear recent launches</strong></div>
+          <span class="trail">›</span>
+        </button>
+        <button type="button" class="row" id="btnUninstallAll">
+          <div class="label"><strong>Uninstall all custom apps</strong><span>Store installs only — not builtins</span></div>
+          <span class="trail" style="color:var(--danger)">›</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="group-title">System</div>
+      <div class="card">
+        <div class="pad">
+          <p class="muted" style="margin-bottom:10px">This WebDesk Mobile build and runtime.</p>
+          <div class="info-rows" id="system-info-rows"></div>
+          <div class="stack">
+            <button type="button" class="btn ghost" id="refresh-system-info">Refresh</button>
+            <button type="button" class="btn ghost" id="copy-system-info">Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
       <div class="group-title">Developer</div>
       <div class="card">
         <div class="row">
@@ -125,7 +194,7 @@
           <button type="button" class="switch" id="swVerbose" aria-pressed="false"></button>
         </div>
         <div class="row">
-          <div class="label"><strong>Notify on errors</strong><span>Push shell errors to notification center</span></div>
+          <div class="label"><strong>Notify on errors</strong><span>Push errors to notification center</span></div>
           <button type="button" class="switch on" id="swNotifyErr" aria-pressed="true"></button>
         </div>
         <button type="button" class="row" id="btnOpenConsole">
@@ -145,6 +214,20 @@
         <button type="button" class="row" id="btnClearNotifs">
           <div class="label"><strong>Clear all notifications</strong></div>
           <span class="trail">›</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="group-title">Debug &amp; reset</div>
+      <div class="card">
+        <button type="button" class="row" id="btnResetLayout">
+          <div class="label"><strong>Reset home layout</strong><span>Default pages &amp; dock</span></div>
+          <span class="trail">›</span>
+        </button>
+        <button type="button" class="row" id="btnResetWebDesk">
+          <div class="label"><strong>Reset WebDesk local data</strong><span>localStorage + Files DB — cannot undo</span></div>
+          <span class="trail" style="color:var(--danger)">›</span>
         </button>
       </div>
     </section>
@@ -170,8 +253,20 @@
     notifyErr: 'webdesk.mobile.v1.notifyErrors',
     wallpaper: 'wallpaper',
     legacyWall: 'webdesk.mobile.v1.wallpaper',
-    notifs: 'webdesk.mobile.v1.notifications'
+    notifs: 'webdesk.mobile.v1.notifications',
+    layout: 'webdesk.mobile.v1.layout',
+    dock: 'webdesk.mobile.v1.dock',
+    appMeta: 'webdesk.mobile.v1.appMeta'
   };
+
+  const BUILTIN_WALLPAPERS = [
+    'https://76836.github.io/Akari/wallpapers/akari.jpg',
+    'https://76836.github.io/Akari/wallpapers/luna.png',
+    'https://76836.github.io/Akari/wallpapers/backdrop.png',
+    'https://76836.github.io/Akari/wallpapers/Foreshadowing.jpg',
+    'https://76836.github.io/Akari/wallpapers/colors.jpg'
+  ];
+
   function parentWin() {
     try { return window.parent && window.parent !== window ? window.parent : window; } catch (_) { return window; }
   }
@@ -185,6 +280,194 @@
   }
   function isOn(el) { return el.classList.contains('on'); }
 
+  function setWallpaper(url) {
+    if (!url) return;
+    localStorage.setItem(KEYS.wallpaper, url);
+    parentWin().postMessage({ type: 'setWallpaper', url }, '*');
+    document.querySelectorAll('.wall-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.url === url);
+    });
+  }
+
+  function fileIsWallpaper(url) {
+    url = String(url || '');
+    return url.startsWith('data:image') || url.startsWith('data:video') ||
+      /\.(png|jpe?g|gif|webp|bmp|svg|mp4|webm|mov|m4v|ogg)(\?|$)/i.test(url);
+  }
+
+  function createWallpaperItem(url, label) {
+    const div = document.createElement('button');
+    div.type = 'button';
+    div.className = 'wall-item';
+    div.style.backgroundImage = "url('" + String(url).replace(/'/g, "%27") + "')";
+    div.dataset.url = url;
+    div.title = label || 'Wallpaper';
+    if (localStorage.getItem(KEYS.wallpaper) === url) div.classList.add('active');
+    div.addEventListener('click', () => setWallpaper(url));
+    return div;
+  }
+
+  function readFilesLocal() {
+    const out = [];
+    let cf = {};
+    try { cf = JSON.parse(localStorage.getItem('cf4') || '{}'); } catch (_) { cf = {}; }
+    Object.values(cf || {}).forEach((item) => {
+      if (item && item.type === 'file' && fileIsWallpaper(item.content || '')) {
+        out.push({ url: item.content, label: item.name || 'File' });
+      }
+    });
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || key === 'cf4' || key.startsWith('cf_')) continue;
+      const value = localStorage.getItem(key) || '';
+      if (fileIsWallpaper(value)) out.push({ url: value, label: key });
+    }
+    return out;
+  }
+
+  function openFilesDb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('WebDeskFiles', 1);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+
+  async function readFilesIndexedDb() {
+    try {
+      const db = await openFilesDb();
+      if (!db.objectStoreNames.contains('fs')) return [];
+      const tx = db.transaction('fs', 'readonly');
+      const req = tx.objectStore('fs').get('data');
+      return await new Promise((resolve) => {
+        req.onsuccess = () => {
+          const data = req.result || {};
+          const list = Object.values(data)
+            .filter((item) => item && item.type === 'file' && fileIsWallpaper(item.content || ''))
+            .map((item) => ({ url: item.content, label: item.name || 'Indexed file' }));
+          resolve(list);
+        };
+        req.onerror = () => resolve([]);
+      });
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function renderWallpapers() {
+    const grid = document.getElementById('wallpaper-grid');
+    grid.innerHTML = '';
+    BUILTIN_WALLPAPERS.forEach((url) => grid.appendChild(createWallpaperItem(url, 'Built-in')));
+    const fromLocal = readFilesLocal();
+    const fromIdb = await readFilesIndexedDb();
+    const seen = new Set(BUILTIN_WALLPAPERS);
+    [...fromLocal, ...fromIdb].forEach((item) => {
+      if (!item.url || seen.has(item.url) || !fileIsWallpaper(item.url)) return;
+      seen.add(item.url);
+      grid.appendChild(createWallpaperItem(item.url, item.label));
+    });
+  }
+
+  function setupWallpaperDrop() {
+    const drop = document.getElementById('wallpaper-drop');
+    const input = document.getElementById('wallpaper-upload');
+    function readFile(file) {
+      if (!file || !/^(image|video)\//.test(file.type || '')) return;
+      const reader = new FileReader();
+      reader.onload = () => setWallpaper(reader.result);
+      reader.readAsDataURL(file);
+    }
+    input.addEventListener('change', () => {
+      if (input.files && input.files[0]) readFile(input.files[0]);
+      input.value = '';
+    });
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('drag');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) readFile(f);
+    });
+  }
+
+  function renderSystemInfo() {
+    const host = document.getElementById('system-info-rows');
+    const rows = [
+      ['Product', 'WebDesk Mobile v1'],
+      ['Page', location.href],
+      ['Origin', location.origin],
+      ['UA', navigator.userAgent],
+      ['Platform', navigator.platform || '—'],
+      ['Language', navigator.language || '—'],
+      ['Online', String(navigator.onLine)],
+      ['Cookies', String(navigator.cookieEnabled)],
+      ['crossOriginIsolated', String(!!window.crossOriginIsolated)],
+      ['sharedArrayBuffer', typeof SharedArrayBuffer !== 'undefined' ? 'available' : 'missing'],
+      ['Device memory', navigator.deviceMemory != null ? navigator.deviceMemory + ' GB' : '—'],
+      ['Hardware concurrency', String(navigator.hardwareConcurrency || '—')],
+      ['Viewport', window.innerWidth + '×' + window.innerHeight],
+      ['Pixel ratio', String(window.devicePixelRatio || 1)],
+      ['Local time', new Date().toString()],
+      ['Storage wallpaper', (localStorage.getItem(KEYS.wallpaper) || localStorage.getItem(KEYS.legacyWall) || 'default').slice(0, 80)],
+      ['Verbose logs', get(KEYS.verbose, '1') !== '0' ? 'on' : 'off'],
+      ['Swap nav', get(KEYS.swapNav, '0') === '1' ? 'on' : 'off']
+    ];
+    host.innerHTML = rows.map(([k, v]) =>
+      '<div><span class="k">' + k + '</span><span class="v">' + String(v).replace(/</g, '&lt;') + '</span></div>'
+    ).join('');
+    host.dataset.copyText = rows.map(([k, v]) => k + ': ' + v).join('\n');
+  }
+
+  function loadCustomApps() {
+    try {
+      const a = JSON.parse(localStorage.getItem('WebDesk_custom_apps') || '[]');
+      const b = JSON.parse(localStorage.getItem('WebDesk_apps') || '[]');
+      const list = [];
+      const seen = new Set();
+      [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].forEach((app) => {
+        const id = app.id || app.package_id;
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        list.push({ id, name: app.name || app.title || id, url: app.url || '' });
+      });
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function renderAppsPanel() {
+    const panel = document.getElementById('appsPanel');
+    const apps = loadCustomApps();
+    if (!apps.length) {
+      panel.innerHTML = '<div class="pad"><p class="muted">No custom / store apps installed.</p></div>';
+      return;
+    }
+    panel.innerHTML = '';
+    apps.forEach((app) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML =
+        '<div class="label"><strong></strong><span class="mono"></span></div>' +
+        '<button type="button" class="btn danger" data-uninstall>Uninstall</button>';
+      row.querySelector('strong').textContent = app.name;
+      row.querySelector('span').textContent = app.id;
+      row.querySelector('[data-uninstall]').addEventListener('click', () => {
+        if (!confirm('Uninstall ' + app.name + '?')) return;
+        try {
+          const filter = (arr) => (Array.isArray(arr) ? arr : []).filter((x) => (x.id || x.package_id) !== app.id);
+          localStorage.setItem('WebDesk_custom_apps', JSON.stringify(filter(JSON.parse(localStorage.getItem('WebDesk_custom_apps') || '[]'))));
+          localStorage.setItem('WebDesk_apps', JSON.stringify(filter(JSON.parse(localStorage.getItem('WebDesk_apps') || '[]'))));
+        } catch (_) {}
+        parentWin().postMessage({ type: 'unregisterApp', appId: app.id }, '*');
+        renderAppsPanel();
+      });
+      panel.appendChild(row);
+    });
+  }
+
+  // Display
   const bright = document.getElementById('brightness');
   const brightVal = document.getElementById('brightVal');
   bright.value = get(KEYS.brightness, '100');
@@ -195,6 +478,24 @@
     parentWin().postMessage({ type: 'webdesk:set-brightness', value: bright.value }, '*');
   });
 
+  document.getElementById('btnWallpaper').addEventListener('click', () => {
+    const p = document.getElementById('wallPanel');
+    p.classList.toggle('hidden');
+    if (!p.classList.contains('hidden')) renderWallpapers();
+  });
+  document.getElementById('wallApply').addEventListener('click', () => {
+    const url = document.getElementById('wallUrl').value.trim();
+    if (url) setWallpaper(url);
+  });
+  document.getElementById('wallDefault').addEventListener('click', () => {
+    localStorage.setItem(KEYS.legacyWall, 'default');
+    localStorage.removeItem(KEYS.wallpaper);
+    parentWin().postMessage({ type: 'setWallpaper', url: 'default' }, '*');
+  });
+  document.getElementById('wallRefresh').addEventListener('click', () => renderWallpapers());
+  setupWallpaperDrop();
+
+  // Navigation
   const swSwap = document.getElementById('swSwap');
   setSwitch(swSwap, get(KEYS.swapNav, '0') === '1');
   swSwap.addEventListener('click', () => {
@@ -204,6 +505,46 @@
     parentWin().postMessage({ type: 'webdesk:set-swap-nav', value: on }, '*');
   });
 
+  // Apps
+  document.getElementById('btnAppCenter').addEventListener('click', () => {
+    parentWin().postMessage({ type: 'webdesk:open-app', id: 'appmaker' }, '*');
+  });
+  document.getElementById('btnToggleApps').addEventListener('click', () => {
+    const p = document.getElementById('appsPanel');
+    p.classList.toggle('hidden');
+    if (!p.classList.contains('hidden')) renderAppsPanel();
+  });
+  document.getElementById('btnClearRecents').addEventListener('click', () => {
+    localStorage.removeItem('WebDesk_recent_launches');
+    parentWin().postMessage({ type: 'webdesk:notify', title: 'Recents cleared', body: 'Launcher recents wiped', level: 'info', source: 'settings' }, '*');
+  });
+  document.getElementById('btnUninstallAll').addEventListener('click', () => {
+    if (!confirm('Remove all custom/store apps?')) return;
+    localStorage.setItem('WebDesk_custom_apps', '[]');
+    localStorage.setItem('WebDesk_apps', '[]');
+    parentWin().postMessage({ type: 'unregisterApp', appId: '*' }, '*');
+    parentWin().postMessage({ type: 'webdesk:notify', title: 'Apps cleared', body: 'Custom app list emptied', level: 'info', source: 'settings' }, '*');
+    renderAppsPanel();
+  });
+
+  // System
+  renderSystemInfo();
+  document.getElementById('refresh-system-info').addEventListener('click', renderSystemInfo);
+  document.getElementById('copy-system-info').addEventListener('click', async () => {
+    const host = document.getElementById('system-info-rows');
+    const text = host.dataset.copyText || host.innerText || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      const btn = document.getElementById('copy-system-info');
+      const t = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = t; }, 1200);
+    } catch (_) {
+      alert('Copy failed');
+    }
+  });
+
+  // Developer
   const swVerbose = document.getElementById('swVerbose');
   setSwitch(swVerbose, get(KEYS.verbose, '1') !== '0');
   swVerbose.addEventListener('click', () => {
@@ -212,7 +553,6 @@
     localStorage.setItem(KEYS.verbose, on ? '1' : '0');
     parentWin().postMessage({ type: 'webdesk:set-verbose', value: on }, '*');
   });
-
   const swNotify = document.getElementById('swNotifyErr');
   setSwitch(swNotify, get(KEYS.notifyErr, '1') !== '0');
   swNotify.addEventListener('click', () => {
@@ -220,23 +560,6 @@
     setSwitch(swNotify, on);
     localStorage.setItem(KEYS.notifyErr, on ? '1' : '0');
   });
-
-  const wallPanel = document.getElementById('wallPanel');
-  document.getElementById('btnWallpaper').addEventListener('click', () => {
-    wallPanel.hidden = !wallPanel.hidden;
-  });
-  document.getElementById('wallApply').addEventListener('click', () => {
-    const url = document.getElementById('wallUrl').value.trim();
-    if (!url) return;
-    localStorage.setItem(KEYS.wallpaper, url);
-    parentWin().postMessage({ type: 'setWallpaper', url }, '*');
-  });
-  document.getElementById('wallDefault').addEventListener('click', () => {
-    localStorage.setItem(KEYS.legacyWall, 'default');
-    localStorage.removeItem(KEYS.wallpaper);
-    parentWin().postMessage({ type: 'setWallpaper', url: 'default' }, '*');
-  });
-
   document.getElementById('btnOpenConsole').addEventListener('click', () => {
     parentWin().postMessage({ type: 'webdesk:open-app', id: 'jsconsole' }, '*');
   });
@@ -247,13 +570,31 @@
     } catch (_) {}
     parentWin().postMessage({ type: 'webdesk:notify', title: 'Logs cleared', body: 'JS Console buffer emptied', level: 'info', source: 'settings' }, '*');
   });
+
   document.getElementById('btnClearNotifs').addEventListener('click', () => {
     localStorage.setItem(KEYS.notifs, '[]');
     parentWin().postMessage({ type: 'webdesk:notifs-cleared' }, '*');
   });
 
+  // Reset
+  document.getElementById('btnResetLayout').addEventListener('click', () => {
+    if (!confirm('Reset home screen layout and dock to defaults?')) return;
+    localStorage.removeItem(KEYS.layout);
+    localStorage.removeItem(KEYS.dock);
+    localStorage.removeItem(KEYS.appMeta);
+    parentWin().postMessage({ type: 'webdesk:notify', title: 'Layout reset', body: 'Reload Mobile to apply', level: 'info', source: 'settings' }, '*');
+    try { parentWin().location.reload(); } catch (_) {}
+  });
+  document.getElementById('btnResetWebDesk').addEventListener('click', async () => {
+    if (!confirm('Reset ALL local WebDesk data? This cannot be undone.')) return;
+    try { localStorage.clear(); } catch (_) {}
+    try { indexedDB.deleteDatabase('WebDeskFiles'); } catch (_) {}
+    try { indexedDB.deleteDatabase('WebDeskSiloxane'); } catch (_) {}
+    try { parentWin().location.reload(); } catch (_) { location.reload(); }
+  });
+
   document.getElementById('aboutLine').textContent =
-    location.origin + ' · ' + (navigator.userAgent || '').slice(0, 80);
+    location.origin + ' · ' + (navigator.userAgent || '').slice(0, 72);
 })();
 </script>
 </body>
