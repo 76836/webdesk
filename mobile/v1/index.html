@@ -9,12 +9,15 @@
 </head>
 <body>
   <div id="phone-shell" class="phone-shell wallpaper-default">
-    <div id="status-bar" class="status-bar" role="button" aria-label="Open control center">
-      <div class="status-left"><span id="status-time">10:10</span></div>
-      <div class="status-right">
-        <span class="sig" aria-hidden="true"></span>
-        <span class="wifi" aria-hidden="true"></span>
-        <span id="status-battery">100%</span>
+    <div id="status-bar" class="status-bar" data-has-notifs="0">
+      <div class="sb-left">
+        <span id="status-time" class="sb-time">00:00</span>
+      </div>
+      <div class="sb-right">
+        <span class="sb-icon" id="sb-signal" title="Signal">●●●●</span>
+        <span class="sb-icon" id="sb-wifi" title="Wi‑Fi">☁</span>
+        <span class="sb-batt" id="sb-batt"><span class="sb-batt-fill" id="sb-batt-fill"></span></span>
+        <span class="sb-batt-pct" id="sb-batt-pct">100%</span>
       </div>
     </div>
 
@@ -43,31 +46,57 @@
       <div id="app-picker-list" class="all-apps-grid"></div>
     </section>
 
-    <section id="control-center" class="control-center hidden" aria-label="Control center">
-      <header>
-        <strong>Control center</strong>
-        <span id="cc-date"></span>
+    
+    <!-- iOS-style: notifications (left) separate from control center (right) -->
+    <section id="notif-shade" class="notif-shade hidden" aria-label="Notification center">
+      <div class="shade-handle"></div>
+      <header class="shade-header">
+        <div>
+          <strong id="notif-date">Notifications</strong>
+          <div class="shade-sub" id="notif-clock"></div>
+        </div>
+        <button type="button" class="shade-clear" id="btn-clear-notifs">Clear</button>
       </header>
-      <div class="qs-grid">
-        <button type="button" class="qs-tile" id="tile-wifi">Wi‑Fi</button>
-        <button type="button" class="qs-tile" id="tile-bt">Bluetooth</button>
-        <button type="button" class="qs-tile" id="tile-rotation">Rotation</button>
-        <button type="button" class="qs-tile" id="tile-fullscreen">Fullscreen</button>
-      </div>
-      <label class="slider-label">Brightness
-        <input id="brightness-slider" type="range" min="35" max="110" value="100" />
-      </label>
-      <p class="slider-label" style="opacity:.7;font-size:12px;margin:8px 0 0">Wallpaper is set in Settings</p>
-      <div class="cc-notify" id="cc-notify">
-        <div class="cc-notify-head">
-          <strong>Notifications</strong>
-          <button type="button" class="ghost" id="btn-clear-notifs">Clear</button>
-        </div>
-        <div class="cc-notify-list" id="cc-notify-list">
-          <p class="cc-notify-empty">No notifications</p>
-        </div>
+      <div class="notif-list" id="cc-notify-list">
+        <p class="cc-notify-empty">No notifications</p>
       </div>
     </section>
+
+    <section id="control-center" class="control-center hidden" aria-label="Control center">
+      <div class="shade-handle"></div>
+      <div class="cc-top-row">
+        <button type="button" class="cc-pill" id="tile-wifi" data-tile="wifi">
+          <span class="cc-ico">📶</span>
+          <span class="cc-lab"><b>Wi‑Fi</b><small data-sub>On</small></span>
+        </button>
+        <button type="button" class="cc-pill" id="tile-bt" data-tile="bt">
+          <span class="cc-ico">🅑</span>
+          <span class="cc-lab"><b>Bluetooth</b><small data-sub>On</small></span>
+        </button>
+      </div>
+      <div class="qs-grid">
+        <button type="button" class="qs-tile" id="tile-rotation" data-tile="rotation"><span>⟳</span><small>Auto-rotate</small></button>
+        <button type="button" class="qs-tile" id="tile-fullscreen" data-tile="fullscreen"><span>⛶</span><small>Fullscreen</small></button>
+        <button type="button" class="qs-tile" id="tile-airplane" data-tile="airplane"><span>✈</span><small>Airplane</small></button>
+        <button type="button" class="qs-tile" id="tile-dnd" data-tile="dnd"><span>🌙</span><small>DND</small></button>
+        <button type="button" class="qs-tile" id="tile-torch" data-tile="torch"><span>🔦</span><small>Torch</small></button>
+        <button type="button" class="qs-tile" id="tile-dark" data-tile="dark"><span>◐</span><small>Dark</small></button>
+        <button type="button" class="qs-tile" id="tile-hotspot" data-tile="hotspot"><span>📡</span><small>Hotspot</small></button>
+        <button type="button" class="qs-tile" id="tile-location" data-tile="location"><span>📍</span><small>Location</small></button>
+      </div>
+      <div class="cc-sliders">
+        <label class="cc-slider">
+          <span>☀</span>
+          <input id="brightness-slider" type="range" min="35" max="110" value="100" />
+        </label>
+        <label class="cc-slider">
+          <span>🔊</span>
+          <input id="volume-slider" type="range" min="0" max="100" value="80" />
+        </label>
+      </div>
+      <p class="cc-hint">Wallpaper &amp; CORS in Settings</p>
+    </section>
+
 
     <nav class="system-nav" aria-label="System navigation">
       <button type="button" id="nav-back" aria-label="Back"><span class="nav-icon">◁</span></button>

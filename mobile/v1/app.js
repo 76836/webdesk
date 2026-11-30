@@ -6,16 +6,20 @@ const STORAGE_KEYS = {
   swapNav: 'webdesk.mobile.v1.swapNav',
   verbose: 'webdesk.mobile.v1.verbose',
   notifyErrors: 'webdesk.mobile.v1.notifyErrors',
-  appMeta: 'webdesk.mobile.v1.appMeta'
+  appMeta: 'webdesk.mobile.v1.appMeta',
+  statusAboveCutout: 'webdesk.mobile.v1.statusAboveCutout',
+  qs: 'webdesk.mobile.v1.qs'
 };
 const BUILTIN = [
   { id: 'settings', name: 'Settings', url: './settings.html', glyph: '⚙️', iconUrl: '../../images/icons/settings.png' },
   { id: 'files', name: 'Files', url: '../../v4/apps/files.html', glyph: '📁', iconUrl: '../../images/icons/files.png' },
   { id: 'appmaker', name: 'AppCenter', url: '../../v4/apps/appmaker.html', glyph: '🧩', iconUrl: 'https://76836.github.io/AppCenter/apple-touch-icon.png' },
-  { id: 'jsconsole', name: 'JS Console', url: '../../v4/apps/jsconsole.html', glyph: '>_', iconUrl: null }
+  { id: 'jsconsole', name: 'JS Console', url: '../../v4/apps/jsconsole.html', glyph: '>_', iconUrl: null },
+  { id: 'camera', name: 'Camera', url: './apps/camera.html', glyph: '📷', iconUrl: null },
+  { id: 'gallery', name: 'Gallery', url: './apps/gallery.html', glyph: '🖼', iconUrl: null }
 ];
-const DEFAULT_LAYOUT = { pages: [['search', 'settings', 'files'], ['appmaker', 'jsconsole']] };
-const DEFAULT_DOCK = ['settings', 'appmaker', 'files'];
+const DEFAULT_LAYOUT = { pages: [['search', 'settings', 'files', 'camera', 'gallery'], ['appmaker', 'jsconsole']] };
+const DEFAULT_DOCK = ['settings', 'appmaker', 'camera', 'files'];
 const NOTIF_KEY = 'webdesk.mobile.v1.notifications';
 const NOTIF_MAX = 40;
 
@@ -34,7 +38,6 @@ const appPickerList = document.getElementById('app-picker-list');
 const ccEl = document.getElementById('control-center');
 const statusBar = document.getElementById('status-bar');
 const statusTime = document.getElementById('status-time');
-const ccDate = document.getElementById('cc-date');
 const brightnessSlider = document.getElementById('brightness-slider');
 const wallpaperSelect = document.getElementById('wallpaper-select'); // optional; wallpaper lives in Settings
 
@@ -299,8 +302,11 @@ function filterApps(q) {
 }
 function clocks() {
   const n = new Date();
-  statusTime.textContent = n.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  ccDate.textContent = n.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  if (statusTime) statusTime.textContent = n.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const nc = document.getElementById('notif-clock');
+  if (nc) nc.textContent = n.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const nd = document.getElementById('notif-date');
+  if (nd) nd.textContent = n.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 function setWallpaper(nameOrUrl) {
   const oldVideo = shell.querySelector('.desktop-wallpaper-video');
@@ -330,6 +336,93 @@ function setWallpaper(nameOrUrl) {
     shell.classList.add('has-custom-wallpaper');
     shell.style.backgroundImage = 'url(\'' + String(v).replace(/'/g, '%27') + '\')';
   }
+}
+function applyStatusAboveCutout(on) {
+  shell.classList.toggle('status-above-cutout', !!on);
+  localStorage.setItem(STORAGE_KEYS.statusAboveCutout, on ? '1' : '0');
+}
+function loadQs() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.qs) || '{}'); } catch (_) { return {}; }
+}
+function saveQs(s) { localStorage.setItem(STORAGE_KEYS.qs, JSON.stringify(s)); }
+function setTile(id, on) {
+  const el = document.getElementById('tile-' + id);
+  if (el) el.classList.toggle('active', !!on);
+  const sub = el && el.querySelector('[data-sub]');
+  if (sub) sub.textContent = on ? 'On' : 'Off';
+}
+function initQsTiles() {
+  const s = loadQs();
+  ['wifi', 'bt', 'rotation', 'airplane', 'dnd', 'torch', 'dark', 'hotspot', 'location', 'fullscreen'].forEach((k) => {
+    if (s[k] == null && (k === 'wifi' || k === 'bt' || k === 'rotation')) s[k] = true;
+    setTile(k, !!s[k]);
+  });
+  saveQs(s);
+  document.querySelectorAll('[data-tile]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.tile;
+      const st = loadQs();
+      const next = !st[id];
+      st[id] = next;
+      saveQs(st);
+      setTile(id, next);
+      if (id === 'fullscreen') {
+        try {
+          if (next && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else if (!next && document.fullscreenElement) await document.exitFullscreen();
+        } catch (_) {}
+      }
+      if (id === 'dark') {
+        document.documentElement.style.filter = next ? '' : '';
+        shell.style.filter = next ? shell.style.filter : shell.style.filter;
+      }
+      if (id === 'airplane') {
+        st.wifi = !next && st.wifi;
+        st.bt = !next && st.bt;
+        saveQs(st);
+        setTile('wifi', !!st.wifi);
+        setTile('bt', !!st.bt);
+      }
+      if (id === 'dnd') {
+        shellLog('info', 'qs', next ? 'Do Not Disturb on' : 'Do Not Disturb off');
+      }
+      updateStatusBarChrome();
+    });
+  });
+  const vol = document.getElementById('volume-slider');
+  if (vol) {
+    vol.value = s.volume != null ? s.volume : 80;
+    vol.addEventListener('input', () => {
+      const st = loadQs();
+      st.volume = Number(vol.value);
+      saveQs(st);
+    });
+  }
+}
+function updateStatusBarChrome() {
+  const st = loadQs();
+  const wifi = document.getElementById('sb-wifi');
+  if (wifi) wifi.style.opacity = st.wifi === false ? '0.25' : '1';
+  const sig = document.getElementById('sb-signal');
+  if (sig) sig.style.opacity = st.airplane ? '0.25' : '1';
+  // Battery API when available
+  const fill = document.getElementById('sb-batt-fill');
+  const pct = document.getElementById('sb-batt-pct');
+  const applyBatt = (level, charging) => {
+    const p = Math.round((level != null ? level : 1) * 100);
+    if (fill) {
+      fill.style.width = p + '%';
+      fill.style.background = charging ? '#7dffa3' : (p <= 15 ? '#ff8a80' : '#fff');
+    }
+    if (pct) pct.textContent = p + '%';
+  };
+  if (navigator.getBattery) {
+    navigator.getBattery().then((b) => {
+      applyBatt(b.level, b.charging);
+      b.addEventListener('levelchange', () => applyBatt(b.level, b.charging));
+      b.addEventListener('chargingchange', () => applyBatt(b.level, b.charging));
+    }).catch(() => applyBatt(1, false));
+  } else applyBatt(1, false);
 }
 function applySwapNav(on) {
   const nav = document.querySelector('.system-nav');
@@ -380,11 +473,41 @@ function pushNotif(n) {
   try {
     window.WebDeskLog && window.WebDeskLog.write(item.level === 'error' ? 'error' : 'info', item.source || 'notify', item.title + (item.body ? ' — ' + item.body : ''));
   } catch (_) {}
-  if (item.level === 'error' && ccEl) {
-    ccEl.classList.remove('hidden');
-  }
+  showNotifBanner(item);
   return item;
 }
+function showNotifBanner(item) {
+  let el = document.getElementById('notif-banner');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'notif-banner';
+    el.className = 'notif-banner';
+    el.innerHTML = '<div class="nb-title"></div><div class="nb-body"></div>';
+    shell.appendChild(el);
+    el.addEventListener('click', () => {
+      el.classList.remove('show');
+      openNotifShade();
+    });
+  }
+  el.querySelector('.nb-title').textContent = item.title || 'Notification';
+  el.querySelector('.nb-body').textContent = item.body || '';
+  el.classList.add('show');
+  clearTimeout(showNotifBanner._t);
+  showNotifBanner._t = setTimeout(() => el.classList.remove('show'), 3200);
+}
+function openNotifShade() {
+  document.getElementById('control-center')?.classList.add('hidden');
+  document.getElementById('notif-shade')?.classList.remove('hidden');
+}
+function openCC() {
+  document.getElementById('notif-shade')?.classList.add('hidden');
+  ccEl?.classList.remove('hidden');
+}
+function closeShades() {
+  document.getElementById('notif-shade')?.classList.add('hidden');
+  ccEl?.classList.add('hidden');
+}
+
 function clearNotifs() {
   saveNotifs([]);
   renderNotifs();
@@ -425,6 +548,9 @@ function boot() {
   renderHome(); clocks(); setInterval(clocks, 30000);
   renderNotifs();
   applySwapNav(localStorage.getItem(STORAGE_KEYS.swapNav) === '1');
+  applyStatusAboveCutout(localStorage.getItem(STORAGE_KEYS.statusAboveCutout) === '1');
+  initQsTiles();
+  updateStatusBarChrome();
   shellLog('info', 'shell', 'WebDesk Mobile boot');
 }
 function bind() {
@@ -452,55 +578,60 @@ function bind() {
       if (act === 'maximize') appLayer.classList.toggle('maximized');
     });
   });
-  function openCC() { ccEl.classList.remove('hidden'); }
-  function closeCC() { ccEl.classList.add('hidden'); }
-  statusBar.addEventListener('click', () => ccEl.classList.toggle('hidden'));
-  // Swipe down on home (or status bar) → notification / control center
-  let hy0 = null, homeSwipe = false;
+  // iOS-style: left half → notifications, right half → control center
+  statusBar.addEventListener('click', (e) => {
+    const rect = statusBar.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    if (x < 0.5) openNotifShade(); else openCC();
+  });
+  let hy0 = null, hx0 = null, homeSwipe = false;
   function bindSwipeDownOpen(el) {
     if (!el) return;
     el.addEventListener('touchstart', (e) => {
       if (!appLayer.classList.contains('hidden')) return;
       if (!recentsEl.classList.contains('hidden')) return;
-      hy0 = e.touches[0].clientY; homeSwipe = true;
+      hy0 = e.touches[0].clientY;
+      hx0 = e.touches[0].clientX;
+      homeSwipe = true;
     }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       if (!homeSwipe || hy0 == null) return;
-      if (e.touches[0].clientY - hy0 > 48) { openCC(); homeSwipe = false; hy0 = null; }
+      if (e.touches[0].clientY - hy0 > 48) {
+        const xRatio = hx0 / window.innerWidth;
+        if (xRatio < 0.5) openNotifShade(); else openCC();
+        homeSwipe = false; hy0 = null;
+      }
     }, { passive: true });
     el.addEventListener('touchend', () => { hy0 = null; homeSwipe = false; });
   }
   bindSwipeDownOpen(statusBar);
   bindSwipeDownOpen(homeEl);
   bindSwipeDownOpen(pagesEl);
-  // Swipe up inside CC or tap outside → close
-  let ccy0 = null;
-  ccEl.addEventListener('touchstart', (e) => { ccy0 = e.touches[0].clientY; }, { passive: true });
-  ccEl.addEventListener('touchmove', (e) => {
-    if (ccy0 != null && e.touches[0].clientY - ccy0 < -40) closeCC();
-  }, { passive: true });
-  brightnessSlider.addEventListener('input', (e) => setBrightness(e.target.value));
+  // Swipe up inside either shade → close
+  function bindSwipeUpClose(el) {
+    if (!el) return;
+    let y0 = null;
+    el.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (y0 != null && e.touches[0].clientY - y0 < -40) closeShades();
+    }, { passive: true });
+  }
+  bindSwipeUpClose(ccEl);
+  bindSwipeUpClose(document.getElementById('notif-shade'));
+  if (brightnessSlider) brightnessSlider.addEventListener('input', (e) => setBrightness(e.target.value));
   const clearBtn = document.getElementById('btn-clear-notifs');
   if (clearBtn) clearBtn.addEventListener('click', (e) => { e.stopPropagation(); clearNotifs(); });
 
   if (wallpaperSelect) wallpaperSelect.addEventListener('change', (e) => setWallpaper(e.target.value));
   document.addEventListener('click', (e) => {
-    if (!ccEl.classList.contains('hidden') && !ccEl.contains(e.target) && !statusBar.contains(e.target)) closeCC();
+    const ns = document.getElementById('notif-shade');
+    if (ns && !ns.classList.contains('hidden') && !ns.contains(e.target) && !statusBar.contains(e.target)) closeShades();
+    if (!ccEl.classList.contains('hidden') && !ccEl.contains(e.target) && !statusBar.contains(e.target)) closeShades();
     if (!e.target.closest('#app-context-menu') && !e.target.closest('.app-icon')) hideAppMenu();
   });
   pagesEl.addEventListener('scroll', () => {
     const i = Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.clientWidth));
     [...pageDotsEl.children].forEach((d, idx) => d.classList.toggle('active', idx === i));
-  });
-  document.getElementById('tile-fullscreen').addEventListener('click', async (e) => {
-    try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      else await document.exitFullscreen();
-    } catch (_) {}
-    e.currentTarget.classList.toggle('active', !!document.fullscreenElement);
-  });
-  ['tile-wifi', 'tile-bt', 'tile-rotation'].forEach((id) => {
-    document.getElementById(id).addEventListener('click', (e) => e.currentTarget.classList.toggle('active'));
   });
   window.addEventListener('message', (ev) => {
     const d = ev.data; if (!d || typeof d !== 'object') return;
@@ -530,6 +661,7 @@ function bind() {
     if (d.type === 'webdesk:set-brightness') setBrightness(d.value);
     if (d.type === 'webdesk:set-swap-nav') applySwapNav(!!d.value);
     if (d.type === 'webdesk:set-verbose') localStorage.setItem(STORAGE_KEYS.verbose, d.value ? '1' : '0');
+    if (d.type === 'webdesk:set-status-above-cutout') applyStatusAboveCutout(!!d.value);
     if (d.type === 'webdesk:open-app' && d.id) openApp(d.id);
     if (d.type === 'webdesk:notifs-cleared') { clearNotifs(); }
     if (d.type === 'registerApp' || d.type === 'unregisterApp') {

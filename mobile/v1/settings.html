@@ -146,6 +146,24 @@
           <div class="label"><strong>Swap Back &amp; Recents</strong><span>Left/right system buttons</span></div>
           <button type="button" class="switch" id="swSwap" aria-pressed="false"></button>
         </div>
+        <div class="row">
+          <div class="label"><strong>Status bar above cutout</strong><span>Draw status into notch / camera cutout area</span></div>
+          <button type="button" class="switch" id="swCutout" aria-pressed="false"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="group-title">Network &amp; isolation</div>
+      <div class="card">
+        <div class="row">
+          <div class="label"><strong>Cross-origin isolation (COI)</strong><span>SharedArrayBuffer for WASM apps — requires page reload</span></div>
+          <button type="button" class="switch" id="swCoi" aria-pressed="false"></button>
+        </div>
+        <div class="pad">
+          <p class="muted" id="coiStatus">Checking isolation…</p>
+          <p class="muted">COI registers the site service worker that sends COOP/COEP headers. If enable fails, WebDesk continues without isolation.</p>
+        </div>
       </div>
     </section>
 
@@ -496,6 +514,48 @@
   setupWallpaperDrop();
 
   // Navigation
+  const swCutout = document.getElementById('swCutout');
+  if (swCutout) {
+    setSwitch(swCutout, get('webdesk.mobile.v1.statusAboveCutout', '0') === '1');
+    swCutout.addEventListener('click', () => {
+      const on = !isOn(swCutout);
+      setSwitch(swCutout, on);
+      localStorage.setItem('webdesk.mobile.v1.statusAboveCutout', on ? '1' : '0');
+      parentWin().postMessage({ type: 'webdesk:set-status-above-cutout', value: on }, '*');
+    });
+  }
+  const swCoi = document.getElementById('swCoi');
+  const coiStatus = document.getElementById('coiStatus');
+  async function refreshCoi() {
+    let isolated = false;
+    try { isolated = !!(parentWin().crossOriginIsolated); } catch (_) { isolated = !!window.crossOriginIsolated; }
+    if (coiStatus) {
+      coiStatus.textContent = isolated
+        ? 'crossOriginIsolated: true — SharedArrayBuffer available'
+        : 'crossOriginIsolated: false — isolation headers not active on this page';
+    }
+    if (swCoi) setSwitch(swCoi, isolated);
+  }
+  refreshCoi();
+  if (swCoi) {
+    swCoi.addEventListener('click', async () => {
+      const on = !isOn(swCoi);
+      setSwitch(swCoi, on);
+      try {
+        if (parentWin().WebDeskCOI && parentWin().WebDeskCOI.setEnabled) {
+          await parentWin().WebDeskCOI.setEnabled(on);
+        } else {
+          // Mobile shell may not host COI bootstrap; persist preference and reload parent
+          localStorage.setItem('webdesk.coi.enabled', on ? '1' : '0');
+          if (coiStatus) coiStatus.textContent = 'Preference saved. COI applies when opened from a page that loads coi-bootstrap (e.g. WebDesk v4). Reloading…';
+          setTimeout(() => { try { parentWin().location.reload(); } catch (_) {} }, 600);
+        }
+      } catch (e) {
+        if (coiStatus) coiStatus.textContent = 'COI change failed: ' + (e.message || e);
+      }
+      setTimeout(refreshCoi, 800);
+    });
+  }
   const swSwap = document.getElementById('swSwap');
   setSwitch(swSwap, get(KEYS.swapNav, '0') === '1');
   swSwap.addEventListener('click', () => {
