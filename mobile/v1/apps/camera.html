@@ -2,50 +2,135 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <title>Camera</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
-  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; }
-  video { flex: 1; width: 100%; object-fit: cover; background: #111; }
+  :root { color-scheme: dark; --accent: #f5c542; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+  .stage { position: absolute; inset: 0; }
+  video#v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #111; }
+  .grid-overlay {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background:
+      linear-gradient(to right, transparent 33.33%, rgba(255,255,255,0.25) 33.33%, rgba(255,255,255,0.25) 33.5%, transparent 33.5%, transparent 66.66%, rgba(255,255,255,0.25) 66.66%, rgba(255,255,255,0.25) 66.83%, transparent 66.83%),
+      linear-gradient(to bottom, transparent 33.33%, rgba(255,255,255,0.25) 33.33%, rgba(255,255,255,0.25) 33.5%, transparent 33.5%, transparent 66.66%, rgba(255,255,255,0.25) 66.66%, rgba(255,255,255,0.25) 66.83%, transparent 66.83%);
+  }
+  .grid-overlay.on { opacity: 1; }
+  .top {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 2;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 14px calc(8px); gap: 8px;
+    background: linear-gradient(rgba(0,0,0,0.55), transparent);
+  }
+  .top button, .chip {
+    border: 0; background: rgba(0,0,0,0.35); color: #fff;
+    border-radius: 999px; padding: 8px 12px; font-size: 13px;
+    backdrop-filter: blur(8px);
+  }
+  .top button.active, .chip.active { background: var(--accent); color: #111; font-weight: 600; }
+  .modes {
+    position: absolute; left: 0; right: 0; bottom: 118px; z-index: 2;
+    display: flex; justify-content: center; gap: 18px;
+  }
+  .modes button {
+    border: 0; background: transparent; color: rgba(255,255,255,0.55);
+    font-size: 14px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .modes button.on { color: var(--accent); }
   .bar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
     display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 18px 28px calc(18px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(transparent, rgba(0,0,0,0.75));
   }
   .shutter {
-    width: 72px; height: 72px; border-radius: 50%;
-    border: 4px solid #fff; background: transparent; padding: 4px; cursor: pointer;
+    width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff;
+    background: transparent; padding: 5px; position: relative;
   }
-  .shutter span {
+  .shutter i {
     display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff;
+    transition: border-radius 0.15s, background 0.15s;
   }
-  .shutter:active span { background: #ccc; transform: scale(0.92); }
-  .ghost {
+  .shutter.video i { background: #e53935; }
+  .shutter.rec i { border-radius: 8px; width: 42%; height: 42%; margin: 29%; background: #e53935; }
+  .side {
     width: 48px; height: 48px; border-radius: 14px; border: 0;
-    background: rgba(255,255,255,0.12); color: #fff; font-size: 13px;
+    background: rgba(255,255,255,0.12); color: #fff; overflow: hidden;
   }
-  .thumb {
-    width: 48px; height: 48px; border-radius: 10px; object-fit: cover;
-    border: 2px solid rgba(255,255,255,0.4); background: #222;
-  }
+  .side img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .msg {
-    position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
-    background: rgba(0,0,0,0.65); padding: 10px 16px; border-radius: 999px;
-    font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    position: absolute; top: 20%; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.7); padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; opacity: 0; transition: opacity 0.2s; z-index: 5; pointer-events: none; white-space: nowrap;
   }
   .msg.show { opacity: 1; }
+  .timer-big {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    font-size: 96px; font-weight: 300; z-index: 4; text-shadow: 0 4px 24px #000; pointer-events: none;
+  }
+  .timer-big.on { display: flex; }
+  .rec-dot {
+    position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 8px; z-index: 3;
+    background: rgba(0,0,0,0.55); padding: 6px 12px; border-radius: 999px; font-size: 13px;
+  }
+  .rec-dot.on { display: flex; }
+  .rec-dot b { width: 8px; height: 8px; border-radius: 50%; background: #e53935; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+    background: #1a1c20; border-radius: 20px 20px 0 0; padding: 16px 16px 28px;
+    transform: translateY(110%); transition: transform 0.25s ease;
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet h3 { margin: 0 0 12px; font-weight: 600; font-size: 16px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.08); gap: 12px; }
+  .row select, .row input[type="range"] { flex: 1; max-width: 55%; }
   .err { padding: 40px 24px; text-align: center; color: #ffb4ab; }
 </style>
 </head>
 <body>
   <div class="stage">
-    <video id="v" playsinline autoplay muted></video>
+    <video id="v" playsinline muted autoplay></video>
+    <div class="grid-overlay" id="grid"></div>
+    <div class="timer-big" id="timerBig"></div>
+    <div class="rec-dot" id="recDot"><b></b><span id="recTime">00:00</span></div>
     <div class="msg" id="msg"></div>
+    <div class="top">
+      <button type="button" id="btnFlash" title="Flash">Flash Off</button>
+      <button type="button" id="btnTimer" title="Timer">Timer Off</button>
+      <button type="button" id="btnGrid" title="Grid">Grid</button>
+      <button type="button" id="btnSettings" title="Settings">Settings</button>
+    </div>
+    <div class="modes">
+      <button type="button" data-mode="photo" class="on">Photo</button>
+      <button type="button" data-mode="video">Video</button>
+    </div>
     <div class="bar">
-      <button type="button" class="ghost" id="flip">Flip</button>
-      <button type="button" class="shutter" id="shot" aria-label="Shutter"><span></span></button>
-      <button type="button" class="ghost" id="openGal" title="Gallery"><img class="thumb" id="last" alt="" /></button>
+      <button type="button" class="side" id="openGal" title="Gallery"><img id="last" alt="" /></button>
+      <button type="button" class="shutter" id="shot" aria-label="Capture"><i></i></button>
+      <button type="button" class="side" id="flip" title="Flip">⇄</button>
+    </div>
+    <div class="sheet" id="sheet">
+      <h3>Camera settings</h3>
+      <div class="row"><span>Quality</span>
+        <select id="optQuality">
+          <option value="0.7">Economy</option>
+          <option value="0.85" selected>Standard</option>
+          <option value="0.95">High</option>
+        </select>
+      </div>
+      <div class="row"><span>Resolution</span>
+        <select id="optRes">
+          <option value="1280">720p</option>
+          <option value="1920" selected>1080p</option>
+          <option value="2560">1440p</option>
+        </select>
+      </div>
+      <div class="row"><span>Prefer mic on video</span>
+        <input type="checkbox" id="optMic" checked />
+      </div>
+      <div class="row"><button type="button" id="sheetClose" style="width:100%;padding:12px;border:0;border-radius:12px;background:#2a2f3a;color:#fff">Done</button></div>
     </div>
   </div>
   <script src="./webdesk-fs.js"></script>
@@ -53,47 +138,196 @@
   (function () {
     const v = document.getElementById('v');
     const msg = document.getElementById('msg');
-    let stream = null, facing = 'environment';
+    const shutter = document.getElementById('shot');
+    const recDot = document.getElementById('recDot');
+    const recTime = document.getElementById('recTime');
+    const timerBig = document.getElementById('timerBig');
+    const grid = document.getElementById('grid');
+    let stream = null, facing = 'environment', mode = 'photo';
+    let flash = 'off', timerSec = 0, recording = false, mediaRecorder = null, chunks = [], recStarted = 0, recTimer = null;
+    let torchOn = false;
+
     function toast(t) {
       msg.textContent = t; msg.classList.add('show');
-      setTimeout(() => msg.classList.remove('show'), 1600);
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => msg.classList.remove('show'), 1800);
     }
+    function idealW() { return Number(document.getElementById('optRes').value) || 1920; }
+
     async function start() {
       try {
         if (stream) stream.getTracks().forEach((t) => t.stop());
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }
-        });
+        const w = idealW();
+        const constraints = {
+          audio: mode === 'video' && document.getElementById('optMic').checked,
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: w },
+            height: { ideal: Math.round(w * 9 / 16) }
+          }
+        };
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
         v.srcObject = stream;
+        v.muted = true;
+        await v.play().catch(() => {});
       } catch (e) {
-        document.body.innerHTML = '<div class="err">Camera unavailable.<br>' + (e.message || e) + '<br><br>Allow camera permission and retry.</div>';
+        document.body.innerHTML = '<div class="err">Camera unavailable.<br>' + (e && e.message ? e.message : e) + '</div>';
       }
     }
-    document.getElementById('flip').onclick = () => {
-      facing = facing === 'environment' ? 'user' : 'environment';
-      start();
-    };
-    document.getElementById('shot').onclick = async () => {
-      if (!v.videoWidth) return;
+
+    async function setTorch(on) {
+      try {
+        const track = stream && stream.getVideoTracks()[0];
+        if (!track) return false;
+        const caps = track.getCapabilities && track.getCapabilities();
+        if (!caps || !caps.torch) return false;
+        await track.applyConstraints({ advanced: [{ torch: !!on }] });
+        torchOn = !!on;
+        return true;
+      } catch (_) { return false; }
+    }
+
+    function capturePhoto() {
+      if (!v.videoWidth) { toast('Camera not ready'); return; }
       const c = document.createElement('canvas');
       c.width = v.videoWidth; c.height = v.videoHeight;
-      c.getContext('2d').drawImage(v, 0, 0);
-      const dataUrl = c.toDataURL('image/jpeg', 0.92);
+      const ctx = c.getContext('2d');
+      if (facing === 'user') {
+        ctx.translate(c.width, 0); ctx.scale(-1, 1);
+      }
+      ctx.drawImage(v, 0, 0);
+      const q = Number(document.getElementById('optQuality').value) || 0.85;
+      return c.toDataURL('image/jpeg', q);
+    }
+
+    async function doPhoto() {
+      if (flash === 'on') await setTorch(true);
+      const dataUrl = capturePhoto();
+      if (flash === 'on') await setTorch(false);
+      if (!dataUrl) return;
       try {
+        toast('Saving…');
         const r = await WebDeskMobileFS.savePhotoDataUrl(dataUrl);
         document.getElementById('last').src = dataUrl;
-        toast('Saved to Files / Camera');
-        try {
-          window.parent.postMessage({ type: 'webdesk:notify', title: 'Photo saved', body: r.name, level: 'info', source: 'camera' }, '*');
-        } catch (_) {}
+        toast('Saved ' + r.name);
       } catch (e) {
         toast('Save failed: ' + (e.message || e));
+        console.error(e);
       }
+    }
+
+    function fmt(ms) {
+      const s = Math.floor(ms / 1000);
+      const m = Math.floor(s / 60);
+      return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    async function startVideo() {
+      if (!stream) return;
+      chunks = [];
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '');
+      try {
+        mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      } catch (e) {
+        toast('Recording unsupported');
+        return;
+      }
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        recording = false;
+        shutter.classList.remove('rec');
+        recDot.classList.remove('on');
+        clearInterval(recTimer);
+        const blob = new Blob(chunks, { type: mediaRecorder.mimeType || 'video/webm' });
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            toast('Saving video…');
+            const r = await WebDeskMobileFS.saveVideoDataUrl(reader.result);
+            toast('Saved ' + r.name);
+          } catch (e) {
+            toast('Video save failed: ' + (e.message || e));
+            console.error(e);
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorder.start(200);
+      recording = true;
+      shutter.classList.add('rec');
+      recDot.classList.add('on');
+      recStarted = Date.now();
+      recTime.textContent = '00:00';
+      recTimer = setInterval(() => { recTime.textContent = fmt(Date.now() - recStarted); }, 250);
+    }
+
+    function stopVideo() {
+      if (mediaRecorder && recording) mediaRecorder.stop();
+    }
+
+    async function afterTimer(fn) {
+      if (!timerSec) return fn();
+      timerBig.classList.add('on');
+      for (let i = timerSec; i > 0; i--) {
+        timerBig.textContent = String(i);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      timerBig.classList.remove('on');
+      timerBig.textContent = '';
+      return fn();
+    }
+
+    document.querySelectorAll('.modes button').forEach((btn) => {
+      btn.onclick = () => {
+        if (recording) return;
+        mode = btn.dataset.mode;
+        document.querySelectorAll('.modes button').forEach((b) => b.classList.toggle('on', b === btn));
+        shutter.classList.toggle('video', mode === 'video');
+        start();
+      };
+    });
+
+    document.getElementById('btnFlash').onclick = async () => {
+      const order = ['off', 'on', 'auto'];
+      flash = order[(order.indexOf(flash) + 1) % order.length];
+      document.getElementById('btnFlash').textContent = 'Flash ' + flash[0].toUpperCase() + flash.slice(1);
+      document.getElementById('btnFlash').classList.toggle('active', flash !== 'off');
+      if (flash === 'on') await setTorch(true);
+      else await setTorch(false);
+    };
+    document.getElementById('btnTimer').onclick = () => {
+      timerSec = timerSec === 0 ? 3 : timerSec === 3 ? 10 : 0;
+      document.getElementById('btnTimer').textContent = timerSec ? ('Timer ' + timerSec + 's') : 'Timer Off';
+      document.getElementById('btnTimer').classList.toggle('active', !!timerSec);
+    };
+    document.getElementById('btnGrid').onclick = () => {
+      grid.classList.toggle('on');
+      document.getElementById('btnGrid').classList.toggle('active', grid.classList.contains('on'));
+    };
+    document.getElementById('btnSettings').onclick = () => document.getElementById('sheet').classList.add('open');
+    document.getElementById('sheetClose').onclick = () => {
+      document.getElementById('sheet').classList.remove('open');
+      start();
+    };
+    document.getElementById('flip').onclick = () => {
+      if (recording) return;
+      facing = facing === 'environment' ? 'user' : 'environment';
+      start();
     };
     document.getElementById('openGal').onclick = () => {
       try { window.parent.postMessage({ type: 'webdesk:open-app', id: 'gallery' }, '*'); } catch (_) {}
     };
+    shutter.onclick = async () => {
+      if (mode === 'video') {
+        if (recording) stopVideo();
+        else await afterTimer(startVideo);
+      } else {
+        await afterTimer(doPhoto);
+      }
+    };
+
     start();
   })();
   </script>

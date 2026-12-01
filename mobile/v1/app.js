@@ -552,17 +552,38 @@ function showNotifBanner(item) {
   clearTimeout(showNotifBanner._t);
   showNotifBanner._t = setTimeout(() => el.classList.remove('show'), 3200);
 }
+function shadeBackdrop() { return document.getElementById('shade-backdrop'); }
 function openNotifShade() {
-  document.getElementById('control-center')?.classList.add('hidden');
-  document.getElementById('notif-shade')?.classList.remove('hidden');
+  const ns = document.getElementById('notif-shade');
+  const bd = shadeBackdrop();
+  if (ccEl) { ccEl.classList.remove('open'); ccEl.classList.add('hidden'); }
+  if (ns) {
+    ns.classList.remove('hidden');
+    requestAnimationFrame(() => ns.classList.add('open'));
+  }
+  if (bd) { bd.hidden = false; requestAnimationFrame(() => bd.classList.add('show')); }
 }
 function openCC() {
-  document.getElementById('notif-shade')?.classList.add('hidden');
-  ccEl?.classList.remove('hidden');
+  const ns = document.getElementById('notif-shade');
+  const bd = shadeBackdrop();
+  if (ns) { ns.classList.remove('open'); ns.classList.add('hidden'); }
+  if (ccEl) {
+    ccEl.classList.remove('hidden');
+    requestAnimationFrame(() => ccEl.classList.add('open'));
+  }
+  if (bd) { bd.hidden = false; requestAnimationFrame(() => bd.classList.add('show')); }
 }
 function closeShades() {
-  document.getElementById('notif-shade')?.classList.add('hidden');
-  ccEl?.classList.add('hidden');
+  const ns = document.getElementById('notif-shade');
+  const bd = shadeBackdrop();
+  if (ns) { ns.classList.remove('open'); }
+  if (ccEl) { ccEl.classList.remove('open'); }
+  if (bd) { bd.classList.remove('show'); }
+  setTimeout(() => {
+    ns?.classList.add('hidden');
+    ccEl?.classList.add('hidden');
+    if (bd) bd.hidden = true;
+  }, 220);
 }
 
 function clearNotifs() {
@@ -675,6 +696,11 @@ function bind() {
   }
   bindSwipeUpClose(ccEl);
   bindSwipeUpClose(document.getElementById('notif-shade'));
+  document.getElementById('shade-backdrop')?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeShades();
+  });
   if (brightnessSlider) brightnessSlider.addEventListener('input', (e) => setBrightness(e.target.value));
   const clearBtn = document.getElementById('btn-clear-notifs');
   if (clearBtn) clearBtn.addEventListener('click', (e) => { e.stopPropagation(); clearNotifs(); });
@@ -682,11 +708,20 @@ function bind() {
   if (wallpaperSelect) wallpaperSelect.addEventListener('change', (e) => setWallpaper(e.target.value));
   document.addEventListener('pointerdown', (e) => {
     const ns = document.getElementById('notif-shade');
+    const bd = shadeBackdrop();
     const t = e.target;
+    const shadeOpen = (ns && ns.classList.contains('open')) || (ccEl && ccEl.classList.contains('open'));
+    if (!shadeOpen) {
+      if (!t.closest('#app-context-menu') && !t.closest('.app-icon')) hideAppMenu();
+      return;
+    }
     const inShade = (ns && ns.contains(t)) || (ccEl && ccEl.contains(t));
     const inBar = statusBar && statusBar.contains(t);
     const inBanner = t.closest && t.closest('#notif-banner');
-    if (!inShade && !inBar && !inBanner) closeShades();
+    const inBd = bd && bd.contains(t);
+    if (inBd || (!inShade && !inBar && !inBanner)) {
+      closeShades();
+    }
     if (!t.closest('#app-context-menu') && !t.closest('.app-icon')) hideAppMenu();
   }, true);
   pagesEl.addEventListener('scroll', () => {

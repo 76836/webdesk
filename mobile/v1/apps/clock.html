@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Clock</title>
+<style>
+  :root { color-scheme: dark; --accent: #a8c7fa; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #0b0d12; color: #e8eaed; font-family: system-ui, sans-serif; }
+  header { padding: 18px 18px 8px; }
+  header h1 { margin: 0; font-size: 1.6rem; font-weight: 500; }
+  .tabs { display: flex; gap: 8px; padding: 0 18px 12px; }
+  .tabs button { border: 0; border-radius: 999px; padding: 8px 14px; background: #1a1c22; color: #9aa0a6; }
+  .tabs button.on { background: var(--accent); color: #062e6f; font-weight: 600; }
+  .panel { display: none; padding: 8px 18px 40px; }
+  .panel.on { display: block; }
+  .digital {
+    text-align: center; padding: 28px 0 8px;
+    font-variant-numeric: tabular-nums; font-weight: 300;
+    font-size: clamp(48px, 16vw, 88px); letter-spacing: -0.02em;
+  }
+  .date { text-align: center; color: #9aa0a6; margin-bottom: 18px; }
+  .analog-wrap { display: flex; justify-content: center; padding: 12px 0 24px; }
+  .analog {
+    width: min(72vw, 280px); height: min(72vw, 280px); border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #2a3140, #12151c);
+    border: 2px solid rgba(255,255,255,0.08); position: relative;
+  }
+  .analog .hand { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%; background: #fff; border-radius: 2px; }
+  .analog .h { width: 5px; height: 28%; margin-left: -2.5px; }
+  .analog .m { width: 3px; height: 38%; margin-left: -1.5px; background: var(--accent); }
+  .analog .s { width: 2px; height: 42%; margin-left: -1px; background: #ff8a80; }
+  .analog .cap { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #fff; }
+  .btn {
+    border: 0; border-radius: 999px; padding: 12px 18px; font: 15px system-ui;
+    background: var(--accent); color: #062e6f; font-weight: 600;
+  }
+  .btn.ghost { background: #1a1c22; color: #e8eaed; }
+  .btn.danger { background: #5c2b2b; color: #ffb4ab; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+  .sw { text-align: center; font-size: 48px; font-variant-numeric: tabular-nums; font-weight: 300; padding: 24px 0; }
+  .alarms { display: grid; gap: 8px; }
+  .alarm {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1a1c22; border-radius: 16px; padding: 14px 16px;
+  }
+  .alarm strong { font-size: 22px; font-weight: 500; }
+  input[type="time"] { background: #1a1c22; color: #fff; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 10px; font-size: 16px; }
+</style>
+</head>
+<body>
+  <header><h1>Clock</h1></header>
+  <div class="tabs">
+    <button type="button" class="on" data-tab="clock">Clock</button>
+    <button type="button" data-tab="alarm">Alarm</button>
+    <button type="button" data-tab="stopwatch">Stopwatch</button>
+  </div>
+  <section class="panel on" id="tab-clock">
+    <div class="digital" id="digital">00:00:00</div>
+    <div class="date" id="dateLine"></div>
+    <div class="analog-wrap">
+      <div class="analog" id="analog">
+        <div class="hand h" id="handH"></div>
+        <div class="hand m" id="handM"></div>
+        <div class="hand s" id="handS"></div>
+        <div class="cap"></div>
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="tab-alarm">
+    <div class="row">
+      <input type="time" id="alarmTime" value="07:00" />
+      <button type="button" class="btn" id="addAlarm">Add</button>
+    </div>
+    <div class="alarms" id="alarms"></div>
+  </section>
+  <section class="panel" id="tab-stopwatch">
+    <div class="sw" id="sw">00:00.00</div>
+    <div class="row">
+      <button type="button" class="btn" id="swStart">Start</button>
+      <button type="button" class="btn ghost" id="swLap">Lap</button>
+      <button type="button" class="btn danger" id="swReset">Reset</button>
+    </div>
+    <div id="laps" style="color:#9aa0a6;font-variant-numeric:tabular-nums;line-height:1.6"></div>
+  </section>
+  <script>
+  (function () {
+    const KEY = 'webdesk.mobile.v1.alarms';
+    function loadAlarms() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) { return []; } }
+    function saveAlarms(a) { localStorage.setItem(KEY, JSON.stringify(a)); }
+
+    document.querySelectorAll('.tabs button').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'tab-' + b.dataset.tab));
+      };
+    });
+
+    function tick() {
+      const n = new Date();
+      document.getElementById('digital').textContent = n.toLocaleTimeString([], { hour12: false });
+      document.getElementById('dateLine').textContent = n.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+      const h = n.getHours() % 12, m = n.getMinutes(), s = n.getSeconds(), ms = n.getMilliseconds();
+      document.getElementById('handH').style.transform = 'rotate(' + ((h + m / 60) * 30) + 'deg)';
+      document.getElementById('handM').style.transform = 'rotate(' + ((m + s / 60) * 6) + 'deg)';
+      document.getElementById('handS').style.transform = 'rotate(' + ((s + ms / 1000) * 6) + 'deg)';
+      // alarm check
+      const hm = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+      if (n.getSeconds() === 0) {
+        loadAlarms().forEach((a) => {
+          if (a.on && a.time === hm && a._fired !== hm + n.getDate()) {
+            a._fired = hm + n.getDate();
+            try {
+              window.parent.postMessage({ type: 'webdesk:notify', title: 'Alarm', body: a.time, level: 'info', source: 'clock' }, '*');
+            } catch (_) {}
+            try {
+              const ctx = new (window.AudioContext || window.webkitAudioContext)();
+              const o = ctx.createOscillator(); const g = ctx.createGain();
+              o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = 0.08;
+              o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 900);
+            } catch (_) {}
+          }
+        });
+      }
+    }
+    setInterval(tick, 50); tick();
+
+    function renderAlarms() {
+      const host = document.getElementById('alarms');
+      const list = loadAlarms();
+      host.innerHTML = '';
+      if (!list.length) { host.innerHTML = '<p style="color:#9aa0a6;text-align:center">No alarms</p>'; return; }
+      list.forEach((a, i) => {
+        const el = document.createElement('div');
+        el.className = 'alarm';
+        el.innerHTML = '<div><strong></strong></div><div class="row" style="margin:0"></div>';
+        el.querySelector('strong').textContent = a.time;
+        const toggle = document.createElement('button');
+        toggle.className = 'btn ghost';
+        toggle.textContent = a.on ? 'On' : 'Off';
+        toggle.onclick = () => { a.on = !a.on; saveAlarms(list); renderAlarms(); };
+        const del = document.createElement('button');
+        del.className = 'btn danger'; del.textContent = 'Delete';
+        del.onclick = () => { list.splice(i, 1); saveAlarms(list); renderAlarms(); };
+        el.lastChild.append(toggle, del);
+        host.appendChild(el);
+      });
+    }
+    document.getElementById('addAlarm').onclick = () => {
+      const t = document.getElementById('alarmTime').value;
+      if (!t) return;
+      const list = loadAlarms();
+      list.push({ time: t, on: true });
+      saveAlarms(list); renderAlarms();
+    };
+    renderAlarms();
+
+    let swStart = 0, swAcc = 0, swRunning = false, swTimer = null;
+    function swFmt(ms) {
+      const m = Math.floor(ms / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const cs = Math.floor((ms % 1000) / 10);
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(cs).padStart(2, '0');
+    }
+    function swTick() {
+      const ms = swAcc + (swRunning ? Date.now() - swStart : 0);
+      document.getElementById('sw').textContent = swFmt(ms);
+    }
+    document.getElementById('swStart').onclick = () => {
+      if (swRunning) {
+        swAcc += Date.now() - swStart; swRunning = false; clearInterval(swTimer);
+        document.getElementById('swStart').textContent = 'Start';
+      } else {
+        swStart = Date.now(); swRunning = true;
+        swTimer = setInterval(swTick, 30);
+        document.getElementById('swStart').textContent = 'Stop';
+      }
+    };
+    document.getElementById('swReset').onclick = () => {
+      swRunning = false; clearInterval(swTimer); swAcc = 0; swStart = 0;
+      document.getElementById('sw').textContent = '00:00.00';
+      document.getElementById('laps').textContent = '';
+      document.getElementById('swStart').textContent = 'Start';
+    };
+    document.getElementById('swLap').onclick = () => {
+      if (!swRunning && !swAcc) return;
+      const ms = swAcc + (swRunning ? Date.now() - swStart : 0);
+      document.getElementById('laps').textContent += swFmt(ms) + '\n';
+    };
+  })();
+  </script>
+</body>
+</html>

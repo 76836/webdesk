@@ -8,34 +8,31 @@
   :root { color-scheme: dark; }
   html, body { margin: 0; min-height: 100%; background: #0b0d10; color: #e8eaed; font-family: system-ui, sans-serif; }
   header {
-    position: sticky; top: 0; z-index: 2; padding: 16px 18px 12px;
+    position: sticky; top: 0; z-index: 2; padding: 16px 18px 8px;
     background: color-mix(in srgb, #0b0d10 90%, transparent); backdrop-filter: blur(12px);
   }
   header h1 { margin: 0; font-size: 1.6rem; font-weight: 500; }
   header p { margin: 4px 0 0; color: #9aa0a6; font-size: 0.85rem; }
-  .grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 0 0 80px;
+  .tabs { display: flex; gap: 8px; padding: 8px 18px 12px; }
+  .tabs button {
+    border: 0; border-radius: 999px; padding: 8px 14px; background: #1a1c20; color: #9aa0a6; font: 13px system-ui;
   }
-  .grid button {
-    aspect-ratio: 1; border: 0; padding: 0; background: #1a1c20; overflow: hidden; cursor: pointer;
-  }
-  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .empty { padding: 48px 24px; text-align: center; color: #9aa0a6; }
+  .tabs button.on { background: #a8c7fa; color: #062e6f; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 0 0 80px; }
+  .grid button { aspect-ratio: 1; border: 0; padding: 0; background: #1a1c20; overflow: hidden; position: relative; }
+  .grid img, .grid video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .badge { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,0.55); border-radius: 6px; padding: 2px 6px; font-size: 10px; }
+  .empty { padding: 48px 24px; text-align: center; color: #9aa0a6; grid-column: 1 / -1; }
   .viewer {
-    position: fixed; inset: 0; background: #000; z-index: 10; display: none;
-    flex-direction: column;
+    position: fixed; inset: 0; background: #000; z-index: 10; display: none; flex-direction: column;
   }
   .viewer.open { display: flex; }
-  .viewer img { flex: 1; width: 100%; object-fit: contain; }
+  .viewer img, .viewer video { flex: 1; width: 100%; object-fit: contain; background: #000; }
   .viewer .top {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-    background: rgba(0,0,0,0.55);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(0,0,0,0.55);
   }
-  .viewer button {
-    border: 0; background: rgba(255,255,255,0.12); color: #fff;
-    border-radius: 999px; padding: 10px 16px; font: 14px system-ui;
-  }
+  .viewer button { border: 0; background: rgba(255,255,255,0.12); color: #fff; border-radius: 999px; padding: 10px 16px; }
 </style>
 </head>
 <body>
@@ -43,12 +40,17 @@
     <h1>Gallery</h1>
     <p id="sub">Loading…</p>
   </header>
+  <div class="tabs">
+    <button type="button" class="on" data-tab="photos">Photos</button>
+    <button type="button" data-tab="videos">Videos</button>
+  </div>
   <div class="grid" id="grid"></div>
   <div class="viewer" id="viewer">
-    <img id="full" alt="" />
+    <img id="fullImg" alt="" hidden />
+    <video id="fullVid" controls playsinline hidden></video>
     <div class="top">
       <button type="button" id="close">Close</button>
-      <span id="name" style="font-size:13px;opacity:.8"></span>
+      <span id="name" style="font-size:13px;opacity:.8;overflow:hidden;text-overflow:ellipsis"></span>
       <button type="button" id="openFiles">Files</button>
     </div>
   </div>
@@ -58,40 +60,78 @@
     const grid = document.getElementById('grid');
     const sub = document.getElementById('sub');
     const viewer = document.getElementById('viewer');
-    const full = document.getElementById('full');
-    const nameEl = document.getElementById('name');
-    let items = [];
-    try {
-      items = await WebDeskMobileFS.listImages();
-    } catch (e) {
-      sub.textContent = 'Could not read WebDesk Files';
-      return;
+    const fullImg = document.getElementById('fullImg');
+    const fullVid = document.getElementById('fullVid');
+    let tab = 'photos';
+    let photos = [], videos = [];
+
+    async function load() {
+      try {
+        photos = await WebDeskMobileFS.listImages();
+        videos = await WebDeskMobileFS.listVideos();
+      } catch (e) {
+        sub.textContent = 'Could not read WebDesk Files';
+        console.error(e);
+        return;
+      }
+      render();
     }
-    sub.textContent = items.length ? (items.length + ' photo' + (items.length === 1 ? '' : 's')) : 'No photos yet — use Camera';
-    if (!items.length) {
-      grid.innerHTML = '<div class="empty">Photos you take with Camera appear here<br>(WebDesk Files → home/Camera)</div>';
-      return;
-    }
-    items.forEach((it) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const img = document.createElement('img');
-      img.src = it.content || it.url || '';
-      img.onerror = () => { btn.style.opacity = '0.3'; };
-      img.alt = it.name || '';
-      img.loading = 'lazy';
-      btn.appendChild(img);
-      btn.addEventListener('click', () => {
-        full.src = it.content || it.url || '';
-        nameEl.textContent = it.name || '';
-        viewer.classList.add('open');
+    function render() {
+      const items = tab === 'videos' ? videos : photos;
+      sub.textContent = items.length
+        ? (items.length + (tab === 'videos' ? ' video' : ' photo') + (items.length === 1 ? '' : 's'))
+        : (tab === 'videos' ? 'No videos yet' : 'No photos yet — use Camera');
+      grid.innerHTML = '';
+      if (!items.length) {
+        grid.innerHTML = '<div class="empty">Media is stored in WebDesk Files under home/Camera or home/Movies</div>';
+        return;
+      }
+      items.forEach((it) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        if (tab === 'videos') {
+          const vid = document.createElement('video');
+          vid.src = it.content; vid.muted = true; vid.preload = 'metadata';
+          btn.appendChild(vid);
+          const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'VIDEO';
+          btn.appendChild(b);
+        } else {
+          const img = document.createElement('img');
+          img.loading = 'lazy';
+          img.src = it.content || '';
+          img.alt = it.name || '';
+          img.onerror = () => { btn.style.opacity = '0.35'; };
+          btn.appendChild(img);
+        }
+        btn.addEventListener('click', () => {
+          name.textContent = it.name || '';
+          if (tab === 'videos') {
+            fullImg.hidden = true; fullVid.hidden = false;
+            fullVid.src = it.content; fullVid.play().catch(() => {});
+          } else {
+            fullVid.pause(); fullVid.hidden = true; fullImg.hidden = false;
+            fullImg.src = it.content || '';
+          }
+          viewer.classList.add('open');
+        });
+        grid.appendChild(btn);
       });
-      grid.appendChild(btn);
+    }
+    document.querySelectorAll('.tabs button').forEach((b) => {
+      b.onclick = () => {
+        tab = b.dataset.tab;
+        document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        render();
+      };
     });
-    document.getElementById('close').onclick = () => viewer.classList.remove('open');
+    document.getElementById('close').onclick = () => {
+      viewer.classList.remove('open');
+      fullVid.pause();
+    };
     document.getElementById('openFiles').onclick = () => {
       try { window.parent.postMessage({ type: 'webdesk:open-app', id: 'files' }, '*'); } catch (_) {}
     };
+    load();
   })();
   </script>
 </body>

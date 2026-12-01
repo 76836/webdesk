@@ -533,3 +533,41 @@ html, body {
 }
 .qs-tile svg, .cc-ico svg { display: block; margin: 0 auto; }
 .qs-tile.qs-action.active { background: rgba(255,255,255,0.1); color: #fff; }
+
+/* Shade backdrop + open animation */
+.shade-backdrop {
+  position: absolute; inset: 0; z-index: 34;
+  background: rgba(0,0,0,0.35);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.shade-backdrop.show {
+  opacity: 1; pointer-events: auto;
+}
+.notif-shade, .control-center {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.98);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  pointer-events: none;
+}
+.notif-shade.open, .control-center.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.notif-shade.hidden, .control-center.hidden {
+  display: flex !important;
+  opacity: 0;
+  transform: translateY(-16px) scale(0.98);
+  pointer-events: none;
+  visibility: hidden;
+}
+.notif-shade.open, .control-center.open {
+  visibility: visible;
+}
+@media (orientation: landscape) {
+  .notif-shade.open, .control-center.open {
+    transform: none;
+  }
+}
+.cc-hint { display: none !important; }
