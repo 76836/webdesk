@@ -281,8 +281,45 @@ class WindowManager {
                 'sandbox',
                 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock'
             );
-            iframe.setAttribute('allow', 'cross-origin-isolated; autoplay; clipboard-read; clipboard-write; fullscreen');
+            iframe.setAttribute('allow', 'cross-origin-isolated; autoplay; clipboard-read; clipboard-write; fullscreen; gamepad');
+            iframe.setAttribute('tabindex', '0');
             content.appendChild(iframe);
+
+            const focusIframe = () => {
+                try { iframe.focus({ preventScroll: true }); } catch (_) {
+                    try { iframe.focus(); } catch (__) {}
+                }
+                try {
+                    const doc = iframe.contentDocument;
+                    if (doc && doc.body) doc.body.focus();
+                } catch (_) {}
+            };
+            iframe.addEventListener('load', () => {
+                try { window.WebDeskSelfDestruct?.installBridge?.(iframe); } catch (_) {}
+                if (this.isGamesApp(id)) {
+                    focusIframe();
+                    windowEl.addEventListener('pointerdown', (ev) => {
+                        if (ev.target.closest('.window-controls, .games-menu, .games-menu-btn, .games-fps, .games-confirm, .title-bar')) return;
+                        focusIframe();
+                    });
+                }
+            });
+
+            if (this.isGamesApp(id)) {
+                const maxOnLaunch = localStorage.getItem('WebDesk_maximize_games_on_launch');
+                if (maxOnLaunch !== '0') {
+                    requestAnimationFrame(() => {
+                        try {
+                            const btn = windowEl.querySelector('.maximize');
+                            if (btn) btn.click();
+                            else this.toggleMaximize(id);
+                        } catch (_) {
+                            try { this.toggleMaximize(id); } catch (__) {}
+                        }
+                        setTimeout(focusIframe, 80);
+                    });
+                }
+            }
         }
     }
 
@@ -801,30 +838,37 @@ class WindowManager {
         const menu = document.createElement('div');
         menu.className = 'games-menu';
         menu.hidden = true;
+        const extCtrl = localStorage.getItem('WebDesk_extended_controller') === '1';
         menu.innerHTML = `
             <div class="games-menu-grid">
-                <button type="button" class="games-menu-tile" data-action="close-others">
+                <button type="button" class="games-menu-tile" data-action="close-others" data-nav="0">
                     <span class="gmt-icon" aria-hidden="true">⧉</span>
                     <span class="gmt-label">Close others</span>
                     <span class="gmt-sub">Hide other apps</span>
                 </button>
-                <button type="button" class="games-menu-tile" data-action="fullscreen">
+                <button type="button" class="games-menu-tile" data-action="fullscreen" data-nav="1">
                     <span class="gmt-icon" aria-hidden="true">⛶</span>
                     <span class="gmt-label">Fullscreen</span>
                     <span class="gmt-sub">Browser display</span>
                 </button>
-                <button type="button" class="games-menu-tile" data-action="ping">
+                <button type="button" class="games-menu-tile" data-action="ping" data-nav="2">
                     <span class="gmt-icon" aria-hidden="true">⌁</span>
                     <span class="gmt-label">Ping test</span>
                     <span class="gmt-sub">Check connection</span>
                 </button>
-                <button type="button" class="games-menu-tile games-menu-tile-danger" data-action="quit">
+                <button type="button" class="games-menu-tile games-menu-tile-danger" data-action="quit" data-nav="3">
                     <span class="gmt-icon" aria-hidden="true">⌂</span>
                     <span class="gmt-label">Quit game</span>
                     <span class="gmt-sub">Back to launcher</span>
                 </button>
+                ${extCtrl ? `<button type="button" class="games-menu-tile" data-action="remap" data-nav="4">
+                    <span class="gmt-icon" aria-hidden="true">⌥</span>
+                    <span class="gmt-label">Controller map</span>
+                    <span class="gmt-sub">Experimental</span>
+                </button>` : ''}
             </div>
             <div class="games-ping-result" hidden></div>
+            <div class="games-remap-panel" hidden></div>
         `;
         titleBar.appendChild(menu);
 
@@ -901,6 +945,35 @@ class WindowManager {
             if (iframe) iframe.src = home;
         };
 
+        const remapBtn = menu.querySelector('[data-action="remap"]');
+        if (remapBtn) {
+            remapBtn.onclick = (e) => {
+                e.stopPropagation();
+                const panel = menu.querySelector('.games-remap-panel');
+                if (!panel) return;
+                panel.hidden = !panel.hidden;
+                if (!panel.hidden) {
+                    try { window.WebDeskController?.renderRemapPanel?.(panel, id); } catch (_) {}
+                }
+            };
+        }
+
+        win._gamesMenuApi = {
+            open: openMenu,
+            close: closeMenu,
+            toggle: toggleMenu,
+            isOpen: () => !menu.hidden,
+            menuEl: menu,
+            getTiles: () => [...menu.querySelectorAll('.games-menu-tile')],
+            activateTile: (i) => {
+                const tiles = [...menu.querySelectorAll('.games-menu-tile')];
+                if (tiles[i]) tiles[i].click();
+            },
+            setHighlight: (i) => {
+                const tiles = [...menu.querySelectorAll('.games-menu-tile')];
+                tiles.forEach((el, idx) => el.classList.toggle('games-tile-focus', idx === i));
+            }
+        };
 
         const onDoc = (ev) => {
             if (!win.element.classList.contains('games-mode')) {

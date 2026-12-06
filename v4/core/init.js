@@ -441,6 +441,14 @@ class WebDesk {
             iconUrl: 'https://76836.github.io/AppCenter/apple-touch-icon.png'
         });
 
+        this.appManager.registerApp('games', {
+            title: 'Games Launcher',
+            url: 'https://76836.github.io/games?embed=true',
+            iconUrl: 'https://76836.github.io/webdesk/v4/apps/icons/games-launcher.svg',
+            pinned: true,
+            gamesMode: true
+        });
+
         this.loadCustomApps();
     }
 

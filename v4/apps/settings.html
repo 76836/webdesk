@@ -69,6 +69,24 @@
                     </div>
                 </div>
 
+
+                <div class="settings-card">
+                    <h3 style="margin:0 0 8px;font-size:15px;">Games</h3>
+                    <p class="muted">Desktop Games Launcher behavior.</p>
+                    <div class="upload-row" style="margin-top:12px;align-items:center;">
+                        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                            <input type="checkbox" id="maximize-games-toggle" checked />
+                            <span>Maximize games on launch</span>
+                        </label>
+                    </div>
+                    <div class="upload-row" style="margin-top:12px;align-items:center;">
+                        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                            <input type="checkbox" id="extended-controller-toggle" />
+                            <span>Extended controller support</span>
+                        </label>
+                    </div>
+                    <p class="muted" style="margin-top:8px;">Guide / PS / Xbox button opens Games Launcher, maximizes it, and toggles the in-game menu. Includes experimental controller input mapping.</p>
+                </div>
                 <div class="settings-card">
                     <h3 style="margin:0 0 8px;font-size:15px;">Cross-origin isolation</h3>
                     <p class="muted">Enables SharedArrayBuffer for WebDesk and same-origin apps (Firefox WASM, etc.). Registers the site-root worker /enable-threads.js with scope / so isolation is not limited to /webdesk/.</p>
@@ -235,6 +253,22 @@
             });
 
             
+            
+            const maxGames = document.getElementById('maximize-games-toggle');
+            if (maxGames) {
+                maxGames.checked = localStorage.getItem('WebDesk_maximize_games_on_launch') !== '0';
+                maxGames.addEventListener('change', () => {
+                    localStorage.setItem('WebDesk_maximize_games_on_launch', maxGames.checked ? '1' : '0');
+                });
+            }
+            const extCtrl = document.getElementById('extended-controller-toggle');
+            if (extCtrl) {
+                extCtrl.checked = localStorage.getItem('WebDesk_extended_controller') === '1';
+                extCtrl.addEventListener('change', () => {
+                    localStorage.setItem('WebDesk_extended_controller', extCtrl.checked ? '1' : '0');
+                });
+            }
+
             const coiToggle = document.getElementById('coi-toggle');
             const coiStatus = document.getElementById('coi-status');
             const coiApply = document.getElementById('coi-apply');

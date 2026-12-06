@@ -22,21 +22,23 @@
     return false;
   }
 
-  document.addEventListener('keydown', (e) => {
+  function onChordZero(e) {
     if (active) return;
     if (!(e.ctrlKey && e.shiftKey && e.altKey)) return;
     if (isTypingTarget(e.target)) return;
     if (e.key !== '0' && e.code !== 'Digit0' && e.code !== 'Numpad0') return;
 
-    e.preventDefault();
-    e.stopPropagation();
+    try {
+      e.preventDefault();
+      e.stopPropagation();
+    } catch (_) {}
 
     if (pendingZero) {
       pendingZero = false;
       if (pendingTimer) clearTimeout(pendingTimer);
       pendingTimer = null;
       openSelfDestruct();
-      return;
+      return true;
     }
 
     pendingZero = true;
@@ -44,7 +46,78 @@
       pendingZero = false;
       pendingTimer = null;
     }, 1000);
-  }, true);
+    return true;
+  }
+
+  // Capture on window so we still see events before focused same-origin content
+  window.addEventListener('keydown', onChordZero, true);
+  document.addEventListener('keydown', onChordZero, true);
+
+  // Same-origin iframes never bubble keys to the parent — bridge them
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (!d || d.type !== 'webdesk-sd-key') return;
+    onChordZero({
+      key: d.key,
+      code: d.code,
+      ctrlKey: !!d.ctrlKey,
+      shiftKey: !!d.shiftKey,
+      altKey: !!d.altKey,
+      target: document.body,
+      preventDefault() {},
+      stopPropagation() {}
+    });
+  });
+
+  function installSdBridge(iframe) {
+    if (!iframe || iframe.dataset.wdSdBridge === '1') return;
+    iframe.dataset.wdSdBridge = '1';
+    const hook = () => {
+      try {
+        const doc = iframe.contentDocument;
+        if (!doc || doc.documentElement.dataset.wdSdHooked === '1') return;
+        doc.documentElement.dataset.wdSdHooked = '1';
+        doc.addEventListener('keydown', (e) => {
+          if (!(e.ctrlKey && e.shiftKey && e.altKey)) return;
+          if (e.key !== '0' && e.code !== 'Digit0' && e.code !== 'Numpad0') return;
+          e.preventDefault();
+          e.stopPropagation();
+          window.parent.postMessage({
+            type: 'webdesk-sd-key',
+            key: e.key,
+            code: e.code,
+            ctrlKey: e.ctrlKey,
+            shiftKey: e.shiftKey,
+            altKey: e.altKey
+          }, '*');
+        }, true);
+      } catch (_) {
+        // cross-origin — cannot bridge keyboard
+      }
+    };
+    iframe.addEventListener('load', hook);
+    try { hook(); } catch (_) {}
+  }
+
+  // Observe new iframes (app windows)
+  const mo = new MutationObserver((muts) => {
+    muts.forEach((m) => {
+      m.addedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        if (n.tagName === 'IFRAME') installSdBridge(n);
+        else if (n.querySelectorAll) n.querySelectorAll('iframe').forEach(installSdBridge);
+      });
+    });
+  });
+  try {
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+  } catch (_) {}
+  document.querySelectorAll('iframe').forEach(installSdBridge);
+
+  window.WebDeskSelfDestruct = {
+    open: () => openSelfDestruct(),
+    installBridge: installSdBridge
+  };
 
   function openSelfDestruct() {
     if (active) return;

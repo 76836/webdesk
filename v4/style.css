@@ -1098,3 +1098,15 @@ body.webdesk-games-mode .shelf {
 .app-window.games-mode .games-confirm-ok:hover {
     filter: brightness(1.08);
 }
+
+
+/* Controller focus on in-game menu / confirm */
+.app-window.games-mode .games-menu-tile.games-tile-focus,
+.app-window.games-mode .games-confirm-btn.games-tile-focus {
+    outline: 2px solid #25ffff;
+    box-shadow: 0 0 0 2px rgba(37, 255, 255, 0.35);
+}
+.app-window.games-mode .games-remap-panel {
+    border-top: 1px solid rgba(255,255,255,0.12);
+    margin-top: 8px;
+}
