@@ -157,18 +157,10 @@
             Object.values(cf || {}).forEach((item) => {
                 if (item?.type === 'file' && fileIsWallpaper(item.content || '')) out.push({ url: item.content, label: item.name || 'File' });
             });
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (!key || key === 'cf4' || key.startsWith('cf_')) continue;
-                const value = localStorage.getItem(key) || '';
-                if (fileIsWallpaper(value) || (/\//.test(key) && /\.(png|jpe?g|gif|webp|bmp|svg|mp4|webm|mov|m4v|ogg)$/i.test(key))) {
-                    out.push({ url: value, label: key });
-                }
-            }
             return out;
         }
 
-        function openFilesDb() { return new Promise((res, rej) => { const r = indexedDB.open('WebDeskFiles', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+        function openFilesDb() { return new Promise((res, rej) => { const r = indexedDB.open('WebDeskFiles', 1); r.onupgradeneeded = e => { const db = e.target.result; if (!db.objectStoreNames.contains('fs')) db.createObjectStore('fs'); }; r.onsuccess = () => { const db = r.result; db.onversionchange = () => db.close(); if (!db.objectStoreNames.contains('fs')) { db.close(); rej(new Error('WebDesk Files database is missing its fs store')); return; } res(db); }; r.onerror = () => rej(r.error || new Error('Could not open WebDesk Files database')); r.onblocked = () => console.warn('WebDesk Files database upgrade is waiting for another open tab to close'); }); }
         async function readFilesIndexedDb() {
             try {
                 const db = await openFilesDb();

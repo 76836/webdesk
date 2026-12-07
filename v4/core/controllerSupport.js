@@ -255,6 +255,10 @@
       requestAnimationFrame(poll);
       return;
     }
+    if (window.WebDeskGamepadOwner) {
+      requestAnimationFrame(poll);
+      return;
+    }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp) continue;

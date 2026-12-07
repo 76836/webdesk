@@ -20,14 +20,12 @@ class AppManager {
         const defaultConfig = {
             title: config.title || id,
             url: config.url || 'about:blank',
-            // Support both `iconUrl` and legacy `icon` properties
-            iconUrl: config.iconUrl || config.icon || null,
-            icon: config.icon || config.iconUrl || null,
+            iconUrl: config.iconUrl || null,
             pinned: config.pinned || false,
             position: config.position || { x: 50, y: 50 },
             size: config.size || { width: '80vw', height: '70vh' },
             gamesMode: !!config.gamesMode,
-            WDNative: !!(config.WDNative || config.wdNative)
+            WDNative: !!config.WDNative
         };
 
         this.apps.set(id, defaultConfig);
@@ -78,14 +76,19 @@ class AppManager {
     }
 
     unregisterApp(id) {
-        if (!this.apps.has(id)) return;
-        
+        if (!this.apps.has(id) && !this.windows?.appConfigs.has(id)) return;
+
+        if (this.windows?.openWindows.has(id)) {
+            this.windows.closeWindow(id);
+        }
         const index = this.windows?.pinnedApps.indexOf(id);
         if (index > -1) {
             this.windows.pinnedApps.splice(index, 1);
         }
 
         this.apps.delete(id);
+        this.windows?.appConfigs.delete(id);
+        document.querySelector(`.shelf-item[data-app-id="${id}"]`)?.remove();
         this.saveApps();
     }
 }

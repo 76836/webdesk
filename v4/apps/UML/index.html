@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unofficial Minecraft Launcher · WebDesk</title>
+  <style>
+    :host { color: #f5f5f3; font: 14px/1.45 "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif; background: #181817; }
+    * { box-sizing: border-box; }
+    button, a, input, select { font: inherit; }
+    button { color: inherit; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #171716; color: #f5f5f3; font: 14px/1.45 "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    #eagler-app { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #20201e; color: #f5f5f3; }
+    #file-input { display: none; }
+    .topbar { height: 56px; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 18px; border-bottom: 1px solid rgba(255,255,255,.08); background: #262624; z-index: 5; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 6px; overflow: hidden; }
+    .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .brand-copy { display: flex; flex-direction: column; line-height: 1.05; }
+    .brand-copy strong { font-size: 11px; letter-spacing: .015em; font-weight: 850; }
+    .brand-copy span { margin-top: 4px; color: #9b9a94; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+    .top-actions { display: flex; align-items: center; gap: 7px; }
+    html.games-embed .top-actions { margin-right: 190px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #9bd264; box-shadow: 0 0 8px #9bd264; }
+    .tool-button,.icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.045); color: #e8e8e3; border-radius: 5px; padding: 8px 11px; cursor: pointer; transition: background .15s,border-color .15s,transform .15s; text-decoration: none; }
+    .tool-button:hover,.icon-button:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.24); }
+    .tool-button.primary { background: #68a83d; border-color: #75b94a; color: #fff; font-weight: 850; }
+    .tool-button.primary:hover { background: #78b94d; }
+    .tool-button.quiet { background: transparent; border-color: transparent; color: #b5b4ad; }
+    .tool-button.small { padding: 7px 9px; font-size: 11px; }
+    .workspace { flex: 1; min-height: 0; display: flex; overflow: hidden; background: #20201e; }
+    .launcher-sidebar { width: 218px; flex: 0 0 218px; display: flex; flex-direction: column; padding: 18px 12px 13px; background: #252523; border-right: 1px solid rgba(255,255,255,.07); }
+    .edition-block { display: flex; align-items: center; gap: 10px; padding: 8px 8px 16px; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 12px; }
+    .edition-cube { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; overflow: hidden; }
+    .edition-cube img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .edition-name { font-size: 11px; font-weight: 800; line-height: 1.2; }
+    .edition-kicker { color: #9c9b94; font-size: 9px; margin-top: 4px; letter-spacing: .05em; text-transform: uppercase; }
+    .nav-label { color: #8e8d86; font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; padding: 8px 10px 6px; }
+    .launcher-nav { display: grid; gap: 3px; }
+    .launcher-nav button { width: 100%; min-height: 39px; display: flex; align-items: center; gap: 11px; padding: 0 11px; border: 0; border-radius: 4px; background: transparent; color: #c6c5be; text-align: left; font-size: 12px; cursor: pointer; }
+    .launcher-nav button:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .launcher-nav button.active { background: rgba(112,173,64,.17); color: #d8f4c3; box-shadow: inset 3px 0 #79b748; font-weight: 750; }
+    .launcher-nav svg { width: 16px; height: 16px; flex: 0 0 16px; opacity: .9; }
+    .sidebar-foot { margin-top: auto; padding: 12px 10px 2px; border-top: 1px solid rgba(255,255,255,.08); color: #93928c; font-size: 10px; line-height: 1.55; }
+    .sidebar-foot strong { display: block; color: #d5d4ce; font-size: 10px; margin-bottom: 3px; }
+    .launcher-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .edition-bar { min-height: 57px; display: flex; align-items: center; gap: 10px; padding: 0 23px; border-bottom: 1px solid rgba(255,255,255,.07); background: #232321; }
+    .edition-bar h1 { margin: 0; font-size: 14px; font-weight: 750; letter-spacing: -.01em; }
+    .edition-bar p { margin: 2px 0 0; color: #92918a; font-size: 10px; }
+    .edition-spacer { flex: 1; }
+    .profile-chip { display: flex; align-items: center; gap: 8px; padding: 5px 9px 5px 5px; border: 1px solid rgba(255,255,255,.09); border-radius: 4px; color: #d7d6d0; font-size: 10px; }
+    .profile-avatar { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 3px; background: #587c3d; color: #f5f5f3; font-size: 9px; font-weight: 850; }
+    .screen-page { display: none; flex: 1; min-height: 0; overflow: auto; padding: 18px 22px 22px; scrollbar-color: #51514a transparent; }
+    .screen-page.active { display: block; }
+    .play-stage { position: relative; min-height: 300px; height: min(42vh,355px); overflow: hidden; isolation: isolate; border: 1px solid rgba(255,255,255,.12); border-radius: 3px; background: #34442d; }
+    .play-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,rgba(11,20,19,.80) 0%,rgba(11,20,19,.56) 45%,rgba(11,20,19,.05) 100%); }
+    .stage-banner { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: brightness(.88) saturate(.9); pointer-events: none; }
+    .sky-sun { position: absolute; width: 84px; height: 84px; top: 33px; right: 18%; background: #f1d58e; border-radius: 2px; box-shadow: 0 0 60px rgba(255,231,165,.22); opacity: .9; }
+    .cloud { position: absolute; height: 14px; background: rgba(239,247,222,.78); box-shadow: 14px -10px rgba(239,247,222,.78),30px 0 rgba(239,247,222,.78),45px -8px rgba(239,247,222,.78); opacity: .65; }
+    .cloud.one { top: 62px; right: 35%; width: 30px; }
+    .cloud.two { top: 112px; right: 7%; width: 24px; opacity: .38; transform: scale(.8); }
+    .ridge { position: absolute; bottom: 0; height: 55%; width: 72%; background: #55784d; clip-path: polygon(0 100%,0 65%,14% 65%,14% 43%,24% 43%,24% 30%,35% 30%,35% 52%,49% 52%,49% 18%,58% 18%,58% 0,69% 0,69% 31%,79% 31%,79% 46%,100% 46%,100% 100%); }
+    .ridge.back { right: -4%; bottom: 22%; width: 62%; height: 54%; background: #759b71; opacity: .72; transform: scaleX(-1); }
+    .ridge.front { left: -3%; height: 42%; width: 82%; background: #355b37; }
+    .block-tree { position: absolute; bottom: 33%; right: 17%; width: 18px; height: 51px; background: #594b35; box-shadow: -13px -20px 0 4px #366341,0 -33px 0 9px #41764b,12px -21px 0 2px #4b8351; }
+    .block-tree.second { right: 31%; bottom: 23%; transform: scale(.7); opacity: .8; }
+    .stage-brand { position: absolute; top: 23px; right: 23px; color: rgba(255,255,255,.84); text-align: right; text-shadow: 0 2px 5px rgba(0,0,0,.5); }
+    .stage-brand strong { display: block; font-size: 12px; letter-spacing: .13em; font-weight: 950; }
+    .stage-brand span { font-size: 8px; letter-spacing: .16em; }
+    .source-credit { position: absolute; z-index: 3; right: 10px; bottom: 8px; padding: 4px 7px; border: 1px solid rgba(255,255,255,.2); border-radius: 3px; background: rgba(8,12,9,.65); color: rgba(255,255,255,.82); font-size: 8px; text-decoration: none; }
+    .source-credit:hover { color: #fff; background: rgba(8,12,9,.86); }
+    .stage-copy { position: relative; z-index: 2; width: min(500px,64%); height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 28px 34px; }
+    .stage-kicker { color: #d1e7b4; font-size: 9px; font-weight: 850; letter-spacing: .18em; text-transform: uppercase; }
+    .stage-copy h2 { margin: 10px 0 9px; color: #fff; font-size: clamp(27px,3.4vw,43px); line-height: 1.02; letter-spacing: -.035em; text-shadow: 0 2px 8px rgba(0,0,0,.3); }
+    .stage-copy p { max-width: 400px; margin: 0; color: rgba(255,255,255,.84); font-size: 12px; line-height: 1.6; text-shadow: 0 1px 4px rgba(0,0,0,.4); }
+    .stage-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 17px; }
+    .stage-actions .tool-button { font-size: 11px; }
+    .stage-status { margin-top: 12px; color: rgba(255,255,255,.68); font-size: 9px; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 18px 1px 10px; }
+    .section-head h2 { margin: 0; color: #f0efea; font-size: 15px; letter-spacing: -.01em; }
+    .section-head p { margin: 3px 0 0; color: #96958e; font-size: 10px; }
+    .section-label { color: #a5a49c; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+    .client-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+    .client-card { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px; border: 1px solid rgba(255,255,255,.09); border-radius: 3px; background: #292927; }
+    .client-card:hover { border-color: rgba(153,202,108,.35); background: #2e302b; }
+    .client-icon { flex: 0 0 32px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 2px; background: linear-gradient(145deg,#82b74c,#466f37); }
+    .client-icon svg { width: 21px; height: 21px; }
+    .client-details { flex: 1; min-width: 0; }
+    .client-details h3 { margin: 0 0 3px; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
+    .client-details p { margin: 0; color: #a09f98; font-size: 9px; }
+    .client-actions { display: flex; gap: 5px; align-items: center; }
+    .client-actions .tool-button { padding: 6px 8px; font-size: 9px; }
+    .empty-state { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px; border: 1px dashed rgba(255,255,255,.15); border-radius: 3px; color: #d5d4cf; background: rgba(255,255,255,.025); }
+    .empty-state span { display: block; margin-top: 3px; color: #999890; font-size: 10px; }
+    .play-dock { min-height: 70px; display: flex; align-items: center; gap: 16px; padding: 10px 22px; background: #272725; border-top: 1px solid rgba(255,255,255,.08); box-shadow: 0 -5px 18px rgba(0,0,0,.12); }
+    .version-control { width: min(290px,35%); min-width: 190px; }
+    .version-control label { display: block; margin-bottom: 4px; color: #9e9d95; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+    #play-version { width: 100%; height: 34px; padding: 0 9px; border: 1px solid rgba(255,255,255,.14); border-radius: 3px; outline: none; background: #1e1e1c; color: #f5f5f3; font-size: 11px; }
+    .dock-meta { flex: 1; min-width: 0; color: #a4a39b; font-size: 9px; line-height: 1.45; }
+    .dock-meta strong { display: block; color: #d4d3cd; font-size: 10px; }
+    .play-cta { min-width: 150px; height: 42px; border: 1px solid #7cbe50; border-radius: 3px; background: #66a93b; color: #fff; font-size: 14px; font-weight: 950; letter-spacing: .04em; text-shadow: 0 1px rgba(0,0,0,.15); cursor: pointer; box-shadow: inset 0 1px rgba(255,255,255,.2),0 3px 0 #3f7426; }
+    .play-cta:hover { background: #78b949; }
+    .play-cta:active { transform: translateY(2px); box-shadow: inset 0 1px rgba(255,255,255,.15),0 1px 0 #3f7426; }
+    .play-cta:disabled { opacity: .5; cursor: not-allowed; }
+    .install-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 2px 1px 14px; }
+    .install-head h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
+    .install-head p { margin: 4px 0 0; color: #a09f98; font-size: 11px; }
+    .install-tools { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+    .release-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+    .release-card { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 13px; border: 1px solid rgba(255,255,255,.1); border-radius: 3px; background: linear-gradient(115deg,#2b2b28,#252523); }
+    .release-card:hover { border-color: rgba(166,211,117,.28); }
+    .release-icon { flex: 0 0 39px; width: 39px; height: 39px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.12); border-radius: 3px; background: linear-gradient(145deg,#7ca74d,#4b683c); color: #f8f9f5; font-size: 9px; font-weight: 850; text-align: center; }
+    .release-info { flex: 1; min-width: 0; }
+    .release-kicker { color: #a8c98a; font-size: 8px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .release-info strong { display: block; margin-top: 3px; font-size: 12px; }
+    .release-sub { display: block; margin-top: 3px; color: #a1a098; font-size: 9px; }
+    .release-status { display: block; margin-top: 5px; color: #8fae72; font-size: 8px; }
+    .release-actions { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 5px; }
+    .release-actions .tool-button { min-width: 78px; justify-content: center; padding: 7px 9px; font-size: 9px; }
+    .release-actions .secondary-action { border-color: transparent; background: transparent; color: #a7a69f; font-size: 8px; }
+    .release-actions button:disabled { opacity: .7; cursor: wait; }
+    .source-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 3px; color: #9d9c95; background: rgba(255,255,255,.025); font-size: 9px; line-height: 1.55; }
+    .source-note strong { color: #deddd6; }
+    .source-note a { flex: 0 0 auto; color: #b9dc91; text-decoration: none; }
+    .source-note a:hover { text-decoration: underline; }
+    .info-panel { max-width: 760px; padding: 4px 0; }
+    .info-panel h2 { margin: 2px 0 8px; font-size: 21px; }
+    .info-panel p { max-width: 680px; color: #b6b5ae; font-size: 12px; line-height: 1.7; }
+    .info-card { display: flex; gap: 13px; align-items: flex-start; margin-top: 15px; padding: 15px; border: 1px solid rgba(255,255,255,.1); border-radius: 3px; background: #292927; }
+    .info-card strong { display: block; font-size: 11px; }
+    .info-card p { margin: 4px 0 0; font-size: 10px; }
+    .info-card-icon { flex: 0 0 31px; height: 31px; display: grid; place-items: center; border-radius: 3px; background: rgba(123,182,73,.16); color: #b6d994; font-size: 15px; }
+    .play-view { display: none; flex: 1; min-height: 0; position: relative; overflow: hidden; background: #000; }
+    .play-view.active { display: flex; }
+    #game-frame { display: block; flex: 1; width: 100%; height: 100%; min-height: 0; border: 0; background: #000; }
+    #eagler-app.playing .topbar { display: none; }
+    #eagler-app.playing #play-view { width: 100%; height: 100%; min-height: 0; }
+    .toast { position: fixed; z-index: 99; left: 50%; bottom: 20px; transform: translate(-50%,14px); opacity: 0; pointer-events: none; padding: 10px 14px; color: #f0f4ec; background: #2a3026; border: 1px solid rgba(186,222,137,.26); border-radius: 4px; box-shadow: 0 10px 35px rgba(0,0,0,.4); font-size: 12px; transition: .2s ease; max-width: min(90%,520px); }
+    .toast.show { transform: translate(-50%,0); opacity: 1; }
+    .settings-head { margin: 2px 1px 15px; }
+    .settings-head h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
+    .settings-head p { margin: 4px 0 0; color: #a09f98; font-size: 11px; }
+    .settings-grid { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(340px,.95fr); gap: 12px; align-items: start; }
+    .settings-card { min-width: 0; padding: 16px; border: 1px solid rgba(255,255,255,.1); border-radius: 4px; background: linear-gradient(135deg,#292927,#242422); }
+    .settings-card h3 { margin: 0; font-size: 14px; }
+    .settings-card > p { margin: 5px 0 13px; color: #a3a29b; font-size: 10px; line-height: 1.55; }
+    .controller-status { display: flex; align-items: center; min-height: 35px; margin: 11px 0; padding: 8px 10px; border: 1px solid rgba(255,255,255,.08); border-radius: 3px; color: #b5b4ad; background: rgba(255,255,255,.035); font-size: 10px; }
+    .stick-tests { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stick-test { padding: 10px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); border-radius: 3px; }
+    .stick-test strong { display: block; margin-bottom: 7px; color: #deddd6; font-size: 10px; }
+    .axis-test { display: grid; grid-template-columns: 13px 1fr 35px; gap: 7px; align-items: center; margin: 6px 0; color: #9d9c95; font-size: 9px; }
+    .axis-meter { position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg,#47302c 0%,#3c3b35 47%,#3c3b35 53%,#47302c 100%); overflow: visible; }
+    .axis-marker { position: absolute; top: -2px; width: 4px; height: 12px; border-radius: 3px; background: #a3d36b; box-shadow: 0 0 7px rgba(163,211,107,.5); transform: translateX(-50%); }
+    .axis-value { text-align: right; font: 9px ui-monospace,monospace; }
+    .controller-button-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin-top: 11px; }
+    .controller-button { padding: 7px 3px; border: 1px solid rgba(255,255,255,.08); border-radius: 3px; color: #aaa99f; background: rgba(255,255,255,.035); text-align: center; font: 9px ui-monospace,monospace; }
+    .controller-button.pressed { border-color: #90c75b; color: #e5f5d2; background: rgba(120,185,73,.25); box-shadow: 0 0 8px rgba(120,185,73,.2); }
+    .button-map-list { display: grid; gap: 7px; }
+    .map-row { display: grid; grid-template-columns: minmax(100px,1fr) minmax(140px,1.1fr); gap: 9px; align-items: center; color: #cbc9c1; font-size: 10px; }
+    .map-row select { width: 100%; min-height: 31px; padding: 4px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 3px; background: #1d1d1b; color: #f0efe9; font-size: 10px; }
+    .setting-lines { margin-top: 14px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.08); }
+    .setting-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 8px 0; color: #b9b8b0; font-size: 10px; }
+    .setting-line input[type="range"] { width: min(190px,38vw); accent-color: #86b953; }
+    .setting-line input[type="checkbox"] { accent-color: #86b953; width: 16px; height: 16px; }
+    .setting-line output { min-width: 34px; color: #b8dc84; text-align: right; font: 10px ui-monospace,monospace; }
+    .controller-focus { outline: 2px solid #a3d36b !important; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(163,211,107,.14) !important; }
+    .controller-tip { margin-top: 11px; color: #929189; font-size: 9px; line-height: 1.55; }
+    .drag-shade { display: none; position: fixed; inset: 8px; z-index: 30; border: 2px dashed #b3dc7b; border-radius: 6px; background: rgba(100,135,62,.24); color: #e9f7d6; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; pointer-events: none; }
+    .drag-shade.on { display: flex; }
+    @media (max-width: 900px) {
+      html.games-embed .top-actions { margin-right: 150px; }
+      .launcher-sidebar { width: 190px; flex-basis: 190px; }
+      .screen-page { padding: 14px; }
+      .client-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .stage-copy { width: 69%; padding: 22px; }
+      .play-stage { height: 320px; }
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      html.games-embed .top-actions { margin-right: 115px; }
+      .topbar { min-height: 52px; height: 52px; padding: 0 10px; }
+      .brand-copy span { display: none; }
+      .top-actions { gap: 4px; }
+      .tool-button,.icon-button { padding: 7px 8px; font-size: 10px; }
+      .launcher-sidebar { width: 58px; flex-basis: 58px; padding: 12px 5px; }
+      .edition-block { justify-content: center; padding: 4px 0 12px; }
+      .edition-cube { flex-basis: 32px; }
+      .edition-name,.edition-kicker,.nav-label,.sidebar-foot { display: none; }
+      .launcher-nav { margin-top: 7px; }
+      .launcher-nav button { width: 46px; height: 43px; justify-content: center; gap: 0; padding: 0; font-size: 0; }
+      .launcher-nav svg { width: 19px; height: 19px; }
+      .edition-bar { min-height: 49px; padding: 0 10px; }
+      .edition-bar h1 { font-size: 12px; }
+      .edition-bar p { display: none; }
+      .profile-chip { font-size: 0; padding: 4px; }
+      .screen-page { padding: 9px; }
+      .play-stage { height: auto; min-height: 300px; }
+      .stage-copy { width: min(86%,420px); padding: 18px; }
+      .stage-copy h2 { font-size: 28px; }
+      .stage-brand { display: none; }
+      .client-grid,.release-grid { grid-template-columns: 1fr; }
+      .play-dock { min-height: 66px; gap: 8px; padding: 8px; }
+      .version-control { min-width: 0; width: 47%; }
+      .dock-meta { display: none; }
+      .play-cta { min-width: 104px; height: 39px; font-size: 12px; }
+      .release-card { padding: 10px; }
+      .install-head { align-items: flex-start; flex-direction: column; }
+      .source-note { flex-direction: column; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .settings-card { padding: 13px; }
+    }
+    @media (max-width: 390px) {
+      .topbar { padding: 0 7px; }
+      .brand-copy strong { font-size: 9px; }
+      #games-back { display: none; }
+      .play-dock { flex-wrap: wrap; }
+      .version-control { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="eagler-app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><img src="icons/uml-logo.svg" alt=""></div>
+        <div class="brand-copy"><strong>UNOFFICIAL MINECRAFT LAUNCHER</strong><span>Community Eaglercraft</span></div>
+      </div>
+      <div class="top-actions">
+        <button class="tool-button small" id="controls-open" type="button">Settings</button>
+        <button class="tool-button small quiet" id="games-back" type="button" title="Return to Games Launcher">Back to Games</button>
+      </div>
+    </header>
+
+    <main id="library-view" class="workspace">
+      <aside class="launcher-sidebar" aria-label="Unofficial Minecraft Launcher navigation">
+        <div class="edition-block">
+          <div class="edition-cube" aria-hidden="true"><img src="icons/uml-logo.svg" alt=""></div>
+          <div><div class="edition-name">Unofficial Minecraft<br>Launcher</div><div class="edition-kicker">Community client</div></div>
+        </div>
+        <div class="nav-label">Launcher</div>
+        <nav class="launcher-nav">
+          <button class="active" type="button" data-launcher-tab="play" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></svg>Play</button>
+          <button type="button" data-launcher-tab="installations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>Installations</button>
+          <button type="button" data-launcher-tab="skins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 3 2 4 1 2 4-2 3v6l-7 3-7-3v-6l-2-3 2-4 4-1zM9 10h.01M15 10h.01M9 15c2 2 4 2 6 0"/></svg>Skins</button>
+          <button type="button" data-launcher-tab="patch-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>Patch Notes</button>
+          <button type="button" data-launcher-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.4 2.4-1.4-.5a8 8 0 0 1-1.6.9l-.2 1.5h-2.8l-.3-1.5a8 8 0 0 1-1.6-.9l-1.4.5-1.4-2.4 1.1-.9a7 7 0 0 1 0-1.9l-1.1-.9 1.4-2.4 1.4.5a8 8 0 0 1 1.6-.9l.3-1.5h2.8l.2 1.5a8 8 0 0 1 1.6.9l1.4-.5 1.4 2.4-1.1.9a7 7 0 0 1-.1 1.8Z"/></svg>Settings</button>
+        </nav>
+        <div class="sidebar-foot"><strong>Client storage</strong>WebDesk Files<br>IndexedDB · home / Eaglercraft</div>
+      </aside>
+
+      <section class="launcher-main">
+        <div class="edition-bar">
+          <div><h1 id="page-title">Unofficial Minecraft Launcher</h1><p>Community-built Eaglercraft clients</p></div>
+          <div class="edition-spacer"></div>
+          <div class="profile-chip"><span class="profile-avatar">UML</span><span>Profile</span></div>
+        </div>
+
+        <section class="screen-page active" id="page-play" data-tab-panel="play" aria-label="Play">
+          <div class="play-stage">
+            <img class="stage-banner" src="assets/minecraft-official.gif" alt="" aria-hidden="true">
+            <div class="stage-brand"><strong>UNOFFICIAL</strong><span>MINECRAFT LAUNCHER</span></div>
+            <div class="stage-copy">
+              <div class="stage-kicker">Community-built</div>
+              <h2>Ready to<br>play?</h2>
+              <p>Choose an installed Eaglercraft client below, or browse official offline releases and save one straight into WebDesk Files.</p>
+              <div class="stage-actions"><button class="tool-button primary" id="hero-install" type="button">Browse versions</button><button class="tool-button" id="import-main" type="button">＋ Add from device</button></div>
+              <div class="stage-status">Saved in WebDesk Files · not uploaded to the launcher</div>
+            </div>
+            <a class="source-credit" href="https://giphy.com/gifs/minecraft-mojang-sandbox-game-minecraft-live-D9guLzYdtldbPYmJph" target="_blank" rel="noopener noreferrer" title="GIF published by the Minecraft GIPHY account">GIF: Minecraft on GIPHY ↗</a>
+          </div>
+          <div class="section-head"><div><h2>Your installations</h2><p>Pick a saved client and press Play.</p></div><span class="section-label" id="library-count">0 installations</span></div>
+          <section class="client-grid" id="client-grid" aria-live="polite"></section>
+        </section>
+
+        <section class="screen-page" id="page-installations" data-tab-panel="installations" aria-label="Installations">
+          <div class="install-head"><div><h2>Installations</h2><p>Download an official offline client directly to WebDesk Files, then launch it here.</p></div><div class="install-tools"><button class="tool-button small" id="import-installation" type="button">＋ Add from device</button></div></div>
+          <div class="section-head"><div><h2>My installations</h2><p>Saved clients stay in WebDesk Files and can be launched from either page.</p></div><span class="section-label" id="install-count">0 installations</span></div>
+          <section class="client-grid" id="installed-grid" aria-live="polite"></section>
+          <div class="section-head"><div><h2>Available official releases</h2><p>Choose a build to save it directly to this device.</p></div></div>
+          <section class="release-grid" id="release-grid" aria-live="polite"></section>
+          <div class="source-note"><span><strong>Official release files</strong><br>Downloads are saved in WebDesk Files → IndexedDB → home → Eaglercraft. Any compatible HTML or ZIP client can be added too.</span><a href="https://eaglercraft.com/downloads" target="_blank" rel="noopener noreferrer">Open official downloads ↗</a></div>
+        </section>
+
+        <section class="screen-page" id="page-skins" data-tab-panel="skins" aria-label="Skins">
+          <div class="info-panel"><div class="section-label">Minecraft: Java Edition</div><h2>Skins</h2><p>Skin support depends on the Eaglercraft client and the server you join. Open the game and use its own skin or account settings when available; this WebDesk launcher does not upload or change skin files.</p><div class="info-card"><div class="info-card-icon">◇</div><div><strong>Choose a client to continue</strong><p>Some builds support skins differently. Check the client’s in-game menus or its official release notes.</p></div></div><div style="margin-top:15px"><button class="tool-button primary" id="skins-play" type="button">Go to Play</button></div></div>
+        </section>
+
+        <section class="screen-page" id="page-patch-notes" data-tab-panel="patch-notes" aria-label="Patch Notes">
+          <div class="info-panel"><div class="section-label">Community release notes</div><h2>Patch Notes</h2><p>Eaglercraft builds are community-made and are not affiliated with Mojang or Microsoft. The official downloads page lists the current offline clients and describes each build; use it as the source of truth for newer releases.</p><div class="info-card"><div class="info-card-icon">↗</div><div><strong>Current official offline builds</strong><p>26.2 · 1.12.2 · 1.8.8 · 1.5.2, including JavaScript and WASM-GC variants where offered.</p><a href="https://eaglercraft.com/downloads" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;color:#b9dc91;font-size:10px;text-decoration:none">Read release details ↗</a></div></div><div style="margin-top:15px"><button class="tool-button primary" id="notes-install" type="button">Open Installations</button></div></div>
+        </section>
+        <section class="screen-page" id="page-settings" data-tab-panel="settings" aria-label="Settings">
+          <div class="settings-head"><h2>Controller settings</h2><p>Test a connected controller, remap buttons, and tune stick response. Changes save automatically.</p></div>
+          <div class="settings-grid">
+            <section class="settings-card" aria-label="Controller test">
+              <h3>Controller test</h3><p>Connect a gamepad and press any button. Live stick positions and button presses appear below.</p>
+              <div class="controller-status" id="controller-test-status" role="status">Checking for a controller…</div>
+              <div class="stick-tests">
+                <div class="stick-test"><strong>Left stick · move</strong><div class="axis-test"><span>X</span><div class="axis-meter"><i class="axis-marker" data-axis-marker="0"></i></div><span class="axis-value" data-axis-value="0">0.00</span></div><div class="axis-test"><span>Y</span><div class="axis-meter"><i class="axis-marker" data-axis-marker="1"></i></div><span class="axis-value" data-axis-value="1">0.00</span></div></div>
+                <div class="stick-test"><strong>Right stick · look</strong><div class="axis-test"><span>X</span><div class="axis-meter"><i class="axis-marker" data-axis-marker="2"></i></div><span class="axis-value" data-axis-value="2">0.00</span></div><div class="axis-test"><span>Y</span><div class="axis-meter"><i class="axis-marker" data-axis-marker="3"></i></div><span class="axis-value" data-axis-value="3">0.00</span></div></div>
+              </div>
+              <div class="controller-button-grid" id="controller-button-grid" aria-label="Controller button state"></div>
+              <div class="controller-tip">Tip: browsers may show a controller only after you press a button. A controller can move focus through this launcher; press the confirm button to select and the back button to return.</div>
+            </section>
+            <section class="settings-card" aria-label="Controller button map and response">
+              <h3>Button map</h3><p>Choose which physical controller button triggers each action. The same map drives both menu navigation and gameplay.</p>
+              <div class="button-map-list" id="button-map-list"></div>
+              <div class="setting-lines">
+                <label class="setting-line"><span>Gamepad controls</span><input id="pad-enabled" type="checkbox" checked></label>
+                <label class="setting-line"><span>Look sensitivity</span><input id="look-sensitivity" type="range" min="25" max="180" value="85"><output id="sensitivity-value">85%</output></label>
+                <label class="setting-line"><span>Stick dead zone</span><input id="stick-deadzone" type="range" min="8" max="45" value="22"><output id="deadzone-value">22%</output></label>
+                <label class="setting-line"><span>Invert look vertically</span><input id="invert-look" type="checkbox"></label>
+              </div>
+            </section>
+          </div>
+        </section>
+        <footer class="play-dock" id="play-dock">
+          <div class="version-control"><label for="play-version">Installation</label><select id="play-version" aria-label="Choose an Eaglercraft installation"></select></div>
+          <div class="dock-meta" id="play-meta"><strong>Install a client to get started</strong>Official builds save directly to WebDesk Files</div>
+          <button class="play-cta" id="play-main" type="button">BROWSE VERSIONS</button>
+        </footer>
+      </section>
+    </main>
+    <section id="play-view" class="play-view" aria-label="Eaglercraft game">
+      <iframe id="game-frame" title="Eaglercraft client" allow="autoplay; clipboard-read; clipboard-write; gamepad; pointer-lock" referrerpolicy="no-referrer"></iframe>
+    </section>
+    <input id="file-input" type="file" accept=".html,.htm,.zip,text/html,application/zip,application/x-zip-compressed">
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="drag-shade" id="drag-shade">Drop an Eaglercraft HTML or ZIP file to save in WebDesk Files</div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+    const GAMES_EMBED = new URLSearchParams(location.search).get('gamesEmbed') === 'true';
+    const FILES_DB_NAME = 'WebDeskFiles';
+    const FILES_STORE = 'fs';
+    const FILES_RECORD_KEY = 'data';
+    const EAGLER_FOLDER_NAME = 'Eaglercraft';
+    const PAD_SETTINGS_KEY = 'WebDesk_Eaglercraft_Gamepad';
+    const PAD_BUTTON_NAMES = ['A / Cross','B / Circle','X / Square','Y / Triangle','LB / L1','RB / R1','LT / L2','RT / R2','Select / View','Start / Menu','Left stick click','Right stick click','D-pad up','D-pad down','D-pad left','D-pad right','Home'];
+    const PAD_ACTIONS = [
+      ['menuUp','Menu up'],['menuDown','Menu down'],['menuLeft','Menu left'],['menuRight','Menu right'],
+      ['confirm','Confirm'],['back','Back'],['jump','Jump'],['attack','Attack'],['use','Use / place'],
+      ['inventory','Inventory'],['drop','Drop item'],['sprint','Sprint'],['sneak','Sneak'],['pause','Pause'],
+      ['hotbarPrev','Hotbar previous'],['hotbarNext','Hotbar next']
+    ];
+    const PAD_MAP_DEFAULTS = { menuUp:12, menuDown:13, menuLeft:14, menuRight:15, confirm:0, back:1, jump:0, attack:7, use:6, inventory:3, drop:8, sprint:10, sneak:1, pause:9, hotbarPrev:4, hotbarNext:5 };
+    const ICON = 'M5 5h14v5H5zM5 10h5v5H5zM10 15h9v4h-9z';
+    const RELEASES = [
+      { id: 'eagler-26.2', name: 'Eaglercraft 26.2', version: '26.2', detail: 'Zeus · self-contained HTML in ZIP', flag: 'Latest', fileName: 'Eaglercraft 26.2.zip', url: 'https://cdn.eaglercraft.net/objects/dl/26.2/eaglercraft-26.2-2faf0e38-84eef727.zip' },
+      { id: 'eagler-1.12.2-wasm', name: 'Eaglercraft 1.12.2', version: '1.12.2', detail: 'WASM-GC build · ZIP', flag: 'WASM-GC', fileName: 'Eaglercraft 1.12.2 WASM-GC.zip', url: 'https://cdn.eaglercraft.net/objects/dl/1.12.2-wasm/eaglercraft1-12-wasm-4680ffd4.zip' },
+      { id: 'eagler-1.12.2-js', name: 'Eaglercraft 1.12.2', version: '1.12.2', detail: 'JavaScript build · ZIP', flag: 'JavaScript', fileName: 'Eaglercraft 1.12.2 JavaScript.zip', url: 'https://cdn.eaglercraft.net/objects/dl/1.12.2/eaglercraft1-12-ed8ae4e9.zip' },
+      { id: 'eagler-1.8.8-wasm', name: 'EaglercraftX 1.8.8', version: '1.8.8', detail: 'WASM-GC build · ZIP', flag: 'Popular · WASM-GC', fileName: 'EaglercraftX 1.8.8 WASM-GC.zip', url: 'https://cdn.eaglercraft.net/objects/dl/1.8.8-wasm/eaglercraft1-8-wasm-009f0fba.zip' },
+      { id: 'eagler-1.8.8-js', name: 'EaglercraftX 1.8.8', version: '1.8.8', detail: 'JavaScript build · ZIP', flag: 'JavaScript', fileName: 'EaglercraftX 1.8.8 JavaScript.zip', url: 'https://cdn.eaglercraft.net/objects/dl/1.8.8/eaglercraft1-8-facaea3f.zip' },
+      { id: 'eagler-1.5.2', name: 'Eaglercraft 1.5.2', version: '1.5.2', detail: 'Classic offline client · ZIP', flag: 'Classic', fileName: 'Eaglercraft 1.5.2.zip', url: 'https://cdn.eaglercraft.net/objects/dl/1.5.2/Eaglercraft_1.5.2-sp2.01_Offline.zip' }
+    ];
+    const root = document.getElementById('eagler-app');
+    if (GAMES_EMBED) document.documentElement.classList.add('games-embed');
+    const libraryView = document.getElementById('library-view');
+    const playView = document.getElementById('play-view');
+    const fileInput = document.getElementById('file-input');
+    const gameFrame = document.getElementById('game-frame');
+    const toastEl = document.getElementById('toast');
+    const dragShade = document.getElementById('drag-shade');
+    let activeClient = null;
+    let activeUrls = [];
+    let padFrame = 0;
+    let toastTimer = 0;
+    let lastPadButtons = {};
+    let heldKeys = new Set();
+    let heldMouse = new Set();
+    let wasControlling = false;
+    let navDirection = '';
+    let navRepeatAt = 0;
+    let launcherFocusIndex = 0;
+    let launcherFocusedElement = null;
+    let padSettings = loadPadSettings();
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function notify(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+    }
+    async function allClients() {
+      let fsData = {};
+      try { fsData = await readFilesData(); } catch (error) { console.warn('[Eaglercraft] WebDesk Files unavailable', error); }
+      const folder = findEaglerFolder(fsData);
+      const files = Object.values(fsData || {}).filter((item) => {
+        if (!item || item.type !== 'file' || item.trash) return false;
+        const ext = extension(item.name || '');
+        return item.eaglercraftClient === true || (folder && item.parentId === folder.id && ['html','htm','zip'].includes(ext));
+      }).map((item) => ({
+        id: 'files_' + item.id,
+        fsEntryId: item.id,
+        name: cleanName(item.name || 'Eaglercraft client'),
+        fileName: item.name || 'Eaglercraft client.zip',
+        version: item.eaglercraftVersion || detectVersion(item.name || ''),
+        sourceType: extension(item.name || '') === 'zip' ? 'zip' : 'html',
+        bytesTotal: item.size || 0,
+        addedAt: item.date || 0,
+        releaseId: item.eaglercraftReleaseId || ''
+      }));
+      return files.sort((a,b) => (b.addedAt || 0) - (a.addedAt || 0));
+    }
+    function makeEmptyFilesFs() {
+      return {
+        root: { id: 'root', name: 'Root', type: 'folder', children: ['home'], starred: false, trash: false },
+        home: { id: 'home', name: 'home', type: 'folder', children: [], parentId: 'root', starred: false, trash: false, date: Date.now() }
+      };
+    }
+    function ensureFilesHome(data) {
+      if (!data.root) data.root = { id: 'root', name: 'Root', type: 'folder', children: [], starred: false, trash: false };
+      if (!Array.isArray(data.root.children)) data.root.children = [];
+      if (!data.home) data.home = { id: 'home', name: 'home', type: 'folder', children: [], parentId: 'root', starred: false, trash: false, date: Date.now() };
+      if (!Array.isArray(data.home.children)) data.home.children = [];
+      if (!data.root.children.includes('home')) data.root.children.unshift('home');
+      return data;
+    }
+    function findEaglerFolder(data) {
+      const home = data && data.home;
+      if (!home || !Array.isArray(home.children)) return null;
+      return home.children.map((id) => data[id]).find((item) => item && item.type === 'folder' && String(item.name || '').toLowerCase() === EAGLER_FOLDER_NAME.toLowerCase()) || null;
+    }
+    function openFilesDb() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(FILES_DB_NAME, 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(FILES_STORE)) db.createObjectStore(FILES_STORE);
+        };
+        request.onsuccess = () => {
+          const db = request.result;
+          db.onversionchange = () => db.close();
+          if (!db.objectStoreNames.contains(FILES_STORE)) { db.close(); reject(new Error('WebDesk Files database is missing its fs store')); return; }
+          resolve(db);
+        };
+        request.onerror = () => reject(request.error || new Error('Could not open WebDesk Files'));
+        request.onblocked = () => console.warn('[UML] WebDesk Files database upgrade is waiting for another open tab to close');
+      });
+    }
+    async function readFilesData() {
+      const db = await openFilesDb();
+      return new Promise((resolve, reject) => {
+        const request = db.transaction(FILES_STORE, 'readonly').objectStore(FILES_STORE).get(FILES_RECORD_KEY);
+        request.onsuccess = () => resolve(ensureFilesHome(request.result && request.result.root ? request.result : makeEmptyFilesFs()));
+        request.onerror = () => reject(request.error || new Error('Could not read WebDesk Files'));
+      });
+    }
+    async function mutateFilesData(mutator) {
+      const db = await openFilesDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(FILES_STORE, 'readwrite');
+        const store = tx.objectStore(FILES_STORE);
+        let result;
+        let failure = null;
+        const request = store.get(FILES_RECORD_KEY);
+        request.onsuccess = () => {
+          try {
+            const data = ensureFilesHome(request.result && request.result.root ? request.result : makeEmptyFilesFs());
+            result = mutator(data);
+            store.put(data, FILES_RECORD_KEY);
+          } catch (error) {
+            failure = error;
+            try { tx.abort(); } catch (_) {}
+          }
+        };
+        request.onerror = () => { failure = request.error || new Error('Could not read WebDesk Files'); try { tx.abort(); } catch (_) {} };
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = () => reject(failure || tx.error || new Error('Could not save to WebDesk Files'));
+        tx.onabort = () => reject(failure || tx.error || new Error('Saving to WebDesk Files was cancelled'));
+      });
+    }
+    function makeFileId() {
+      return 'f_' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random().toString(36).slice(2));
+    }
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error || new Error('Could not prepare the file for WebDesk Files'));
+        reader.readAsDataURL(blob);
+      });
+    }
+    async function saveClientToFiles(file, details, release = null) {
+      const content = await blobToDataUrl(file);
+      const now = Date.now();
+      return mutateFilesData((data) => {
+        let folder = findEaglerFolder(data);
+        if (!folder) {
+          const id = makeFileId();
+          folder = { id, name: EAGLER_FOLDER_NAME, type: 'folder', children: [], parentId: 'home', starred: false, trash: false, date: now };
+          data[id] = folder;
+          data.home.children.push(id);
+        }
+        if (!Array.isArray(folder.children)) folder.children = [];
+        const releaseId = release && release.id || '';
+        let existing = releaseId ? Object.values(data).find((item) => item && item.type === 'file' && item.eaglercraftReleaseId === releaseId) : null;
+        let name = file.name || (release && release.fileName) || 'Eaglercraft client.html';
+        if (!existing) {
+          let suffix = 2;
+          const baseName = name.replace(/\.(html?|zip)$/i, '');
+          const ext = (name.match(/\.(html?|zip)$/i) || [''])[0];
+          while (folder.children.some((id) => data[id] && data[id].type === 'file' && data[id].name.toLowerCase() === name.toLowerCase() && !data[id].trash)) {
+            name = baseName + ' (' + suffix++ + ')' + ext;
+          }
+        } else name = existing.name || name;
+        const id = existing ? existing.id : makeFileId();
+        if (existing && existing.parentId && data[existing.parentId] && Array.isArray(data[existing.parentId].children) && existing.parentId !== folder.id) {
+          data[existing.parentId].children = data[existing.parentId].children.filter((childId) => childId !== id);
+        }
+        const entry = {
+          ...(existing || {}), id, name, type: 'file', content, size: file.size,
+          parentId: folder.id, starred: existing ? !!existing.starred : false, trash: false, date: now,
+          eaglercraftClient: true, eaglercraftVersion: details.version || (release && release.version) || '',
+          eaglercraftMainPath: details.mainPath || '', eaglercraftSourceType: details.sourceType || (/\.zip$/i.test(name) ? 'zip' : 'html')
+        };
+        if (releaseId) entry.eaglercraftReleaseId = releaseId;
+        else delete entry.eaglercraftReleaseId;
+        data[id] = entry;
+        if (!folder.children.includes(id)) folder.children.push(id);
+        return { ...entry };
+      });
+    }
+    async function moveClientToFilesTrash(fileId) {
+      await mutateFilesData((data) => {
+        const item = data[fileId];
+        if (item && item.type === 'file') item.trash = true;
+      });
+    }
+    async function getClientFileFromFiles(fileId) {
+      const data = await readFilesData();
+      const item = data[fileId];
+      if (!item || item.type !== 'file' || item.trash) throw new Error('This client is no longer available in WebDesk Files.');
+      return item;
+    }
+    async function contentToBlob(content, fileName) {
+      if (typeof content === 'string' && content.startsWith('data:')) return await (await fetch(content)).blob();
+      return new Blob([content || ''], { type: /\.html?$/i.test(fileName) ? 'text/html' : 'application/zip' });
+    }
+    async function inspectClientBlob(blob, fileName, includeFiles = false) {
+      const type = /\.zip$/i.test(fileName) ? 'zip' : 'html';
+      let files;
+      if (type === 'zip') files = await extractZip(await blob.arrayBuffer());
+      else {
+        if (!/\.html?$/i.test(fileName) && blob.type !== 'text/html') throw new Error('Choose an .html, .htm, or .zip client file.');
+        files = [{ path: safePath(fileName), bytes: new Uint8Array(await blob.arrayBuffer()) }];
+      }
+      const main = chooseMainHtml(files);
+      const htmlText = bytesToText(main.bytes);
+      const titleMatch = htmlText.slice(0, 180000).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const version = detectVersion(fileName + ' ' + main.path + ' ' + (titleMatch ? titleMatch[1] : '') + ' ' + htmlText.slice(0, 60000));
+      const trimmedFiles = files.filter((entry) => !/\.map$/i.test(entry.path)).map((entry) => ({ path: entry.path, bytes: entry.bytes }));
+      return { sourceType: type, mainPath: main.path, version, bytesTotal: blob.size || files.reduce((sum, entry) => sum + entry.bytes.byteLength, 0), files: includeFiles ? trimmedFiles : undefined };
+    }
+    function formatSize(bytes) {
+      if (!bytes) return 'Size unavailable';
+      if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(bytes > 50 * 1024 * 1024 ? 0 : 1) + ' MB';
+    }
+    function blockIcon() {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICON + '" fill="#24321d"/><path d="M5 5h14v2H5zM5 10h5v2H5z" fill="#eff9de" opacity=".78"/></svg>';
+    }
+    function addPlayButton(container, client, label = 'Play') {
+      const button = document.createElement('button');
+      button.className = 'tool-button small primary';
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', () => launchClient(client));
+      container.appendChild(button);
+    }
+    function updatePlayControls(clients) {
+      const select = document.getElementById('play-version');
+      const play = document.getElementById('play-main');
+      const meta = document.getElementById('play-meta');
+      select.replaceChildren();
+      if (!clients.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'No installations yet';
+        select.appendChild(option);
+        play.textContent = 'BROWSE VERSIONS';
+        play.disabled = false;
+        meta.innerHTML = '<strong>Install a client to get started</strong>Official builds save directly to WebDesk Files';
+        return;
+      }
+      const savedId = localStorage.getItem('WebDesk_Eaglercraft_Selected') || '';
+      clients.forEach((client) => {
+        const option = document.createElement('option');
+        option.value = client.id;
+        option.textContent = (client.name || 'Eaglercraft client') + (client.version ? ' · ' + client.version : '');
+        select.appendChild(option);
+      });
+      select.value = clients.some((client) => client.id === savedId) ? savedId : clients[0].id;
+      const selected = clients.find((client) => client.id === select.value) || clients[0];
+      localStorage.setItem('WebDesk_Eaglercraft_Selected', selected.id);
+      play.textContent = 'PLAY';
+      play.disabled = false;
+      meta.innerHTML = '<strong>' + escapeHtml(selected.name || 'Eaglercraft client') + (selected.version ? ' · ' + escapeHtml(selected.version) : '') + '</strong>Saved in WebDesk Files · IndexedDB';
+    }
+    function createClientCard(client) {
+      const card = document.createElement('article');
+      card.className = 'client-card';
+      const icon = document.createElement('div');
+      icon.className = 'client-icon';
+      icon.innerHTML = blockIcon();
+      const details = document.createElement('div');
+      details.className = 'client-details';
+      const title = document.createElement('h3');
+      title.textContent = client.name || 'Eaglercraft client';
+      const subtitle = document.createElement('p');
+      subtitle.textContent = (client.version ? 'Version ' + client.version + ' · ' : '') + formatSize(client.bytesTotal) + ' · WebDesk Files';
+      details.append(title, subtitle);
+      const actions = document.createElement('div');
+      actions.className = 'client-actions';
+      addPlayButton(actions, client);
+      const remove = document.createElement('button');
+      remove.className = 'tool-button small quiet';
+      remove.type = 'button';
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', async () => {
+        if (!confirm('Move ' + (client.name || 'this client') + ' to WebDesk Files Trash?')) return;
+        await moveClientToFilesTrash(client.fsEntryId);
+        await renderLibrary();
+        await renderReleases();
+        notify('Client moved to WebDesk Files Trash');
+      });
+      actions.appendChild(remove);
+      card.append(icon, details, actions);
+      return card;
+    }
+    function renderInstallationList(clients) {
+      const grid = document.getElementById('installed-grid');
+      if (!grid) return;
+      grid.replaceChildren();
+      const count = document.getElementById('install-count');
+      if (count) count.textContent = clients.length + (clients.length === 1 ? ' installation' : ' installations');
+      if (!clients.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div><strong>No saved clients</strong><span>Install an official release below or add a compatible HTML or ZIP file.</span></div>';
+        grid.appendChild(empty);
+        return;
+      }
+      clients.forEach((client) => grid.appendChild(createClientCard(client)));
+    }
+    async function renderLibrary() {
+      const grid = document.getElementById('client-grid');
+      const clients = await allClients();
+      document.getElementById('library-count').textContent = clients.length + (clients.length === 1 ? ' installation' : ' installations');
+      grid.replaceChildren();
+      updatePlayControls(clients);
+      renderInstallationList(clients);
+      if (!clients.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div><strong>No installations yet</strong><span>Browse official offline releases to save a client directly in WebDesk Files.</span></div>';
+        const action = document.createElement('button');
+        action.className = 'tool-button small primary';
+        action.type = 'button';
+        action.textContent = 'Browse versions';
+        action.addEventListener('click', () => setLauncherTab('installations'));
+        empty.appendChild(action);
+        grid.appendChild(empty);
+        return;
+      }
+      clients.slice(0, 3).forEach((client) => grid.appendChild(createClientCard(client)));
+      if (clients.length > 3) {
+        const more = document.createElement('button');
+        more.className = 'tool-button small';
+        more.type = 'button';
+        more.textContent = 'View all ' + clients.length + ' in Installations';
+        more.addEventListener('click', () => setLauncherTab('installations'));
+        grid.appendChild(more);
+      }
+    }
+    async function renderReleases() {
+      const grid = document.getElementById('release-grid');
+      const clients = await allClients();
+      grid.replaceChildren();
+      RELEASES.forEach((release) => {
+        const installed = clients.find((client) => client.releaseId === release.id);
+        const card = document.createElement('article');
+        card.className = 'release-card';
+        const icon = document.createElement('div');
+        icon.className = 'release-icon';
+        icon.textContent = release.version;
+        const info = document.createElement('div');
+        info.className = 'release-info';
+        const kicker = document.createElement('span');
+        kicker.className = 'release-kicker';
+        kicker.textContent = release.flag;
+        const title = document.createElement('strong');
+        title.textContent = release.name;
+        const sub = document.createElement('span');
+        sub.className = 'release-sub';
+        sub.textContent = release.detail;
+        const status = document.createElement('span');
+        status.className = 'release-status';
+        status.textContent = installed ? 'Installed in WebDesk Files · ' + formatSize(installed.bytesTotal) : 'Official offline client · saves to WebDesk Files';
+        info.append(kicker, title, sub, status);
+        const actions = document.createElement('div');
+        actions.className = 'release-actions';
+        if (installed) {
+          const play = document.createElement('button');
+          play.className = 'tool-button small primary';
+          play.type = 'button';
+          play.textContent = 'Play';
+          play.addEventListener('click', () => launchClient(installed));
+          const again = document.createElement('button');
+          again.className = 'tool-button small secondary-action';
+          again.type = 'button';
+          again.textContent = 'Download again';
+          again.addEventListener('click', () => installRelease(release, again));
+          actions.append(play, again);
+        } else {
+          const install = document.createElement('button');
+          install.className = 'tool-button small primary';
+          install.type = 'button';
+          install.textContent = 'Install';
+          install.addEventListener('click', () => installRelease(release, install));
+          actions.appendChild(install);
+        }
+        card.append(icon, info, actions);
+        grid.appendChild(card);
+      });
+    }
+    function detectVersion(text) {
+      const s = String(text || '').slice(0, 180000);
+      const patterns = [/(?:eaglercraft(?:x)?[^\d]{0,24})?(26\.\d+(?:\.\d+)?)/i, /(1\.\d{1,2}(?:\.\d{1,2})?)/];
+      for (const pattern of patterns) {
+        const match = s.match(pattern);
+        if (match) return match[1];
+      }
+      return '';
+    }
+    function cleanName(fileName) {
+      let name = String(fileName || 'Eaglercraft client').replace(/\.(html?|zip)$/i, '').replace(/[_-]+/g, ' ');
+      name = name.replace(/(?:\s+[a-f0-9]{8,})+$/i, '').replace(/\s+(?:wasm(?: gc)?|offline|client)(?:\s.*)?$/i, '');
+      name = name.replace(/^(eaglercraftx?)\s*(\d{1,2})\s+(\d{1,2})$/i, (_, brand, major, minor) => brand + ' ' + major + '.' + minor);
+      return name.replace(/\s+/g, ' ').trim() || 'Eaglercraft client';
+    }
+    function bytesToText(bytes) {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    function extension(path) {
+      const match = String(path).toLowerCase().match(/\.([a-z0-9]+)$/);
+      return match ? match[1] : '';
+    }
+    function mimeFor(path) {
+      const ext = extension(path);
+      return ({ html: 'text/html', htm: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav' })[ext] || 'application/octet-stream';
+    }
+    function safePath(path) {
+      const parts = String(path || '').replace(/\\/g, '/').split('/');
+      const clean = [];
+      for (const part of parts) {
+        if (!part || part === '.') continue;
+        if (part === '..') { if (clean.length) clean.pop(); continue; }
+        clean.push(part);
+      }
+      return clean.join('/');
+    }
+    function findZipEnd(view) {
+      const start = Math.max(0, view.byteLength - 65557);
+      for (let p = view.byteLength - 22; p >= start; p--) {
+        if (view.getUint32(p, true) === 0x06054b50) return p;
+      }
+      return -1;
+    }
+    async function extractZip(buffer) {
+      const view = new DataView(buffer);
+      const eocd = findZipEnd(view);
+      if (eocd < 0) throw new Error('This ZIP does not have a valid directory.');
+      const entryCount = view.getUint16(eocd + 10, true);
+      const directorySize = view.getUint32(eocd + 12, true);
+      const directoryOffset = view.getUint32(eocd + 16, true);
+      if (entryCount === 0xffff || directoryOffset === 0xffffffff || directorySize === 0xffffffff) throw new Error('Large ZIP64 archives are not supported yet.');
+      if (entryCount > 12000) throw new Error('This archive contains too many files to load safely.');
+      const decoder = new TextDecoder('utf-8');
+      const files = [];
+      let pos = directoryOffset;
+      let totalBytes = 0;
+      for (let i = 0; i < entryCount; i++) {
+        if (view.getUint32(pos, true) !== 0x02014b50) throw new Error('ZIP directory is incomplete or damaged.');
+        const flags = view.getUint16(pos + 8, true);
+        const method = view.getUint16(pos + 10, true);
+        const compressedSize = view.getUint32(pos + 20, true);
+        const uncompressedSize = view.getUint32(pos + 24, true);
+        const nameLen = view.getUint16(pos + 28, true);
+        const extraLen = view.getUint16(pos + 30, true);
+        const commentLen = view.getUint16(pos + 32, true);
+        const localOffset = view.getUint32(pos + 42, true);
+        const nameBytes = new Uint8Array(buffer, pos + 46, nameLen);
+        const name = safePath(decoder.decode(nameBytes));
+        pos += 46 + nameLen + extraLen + commentLen;
+        if (!name || name.endsWith('/')) continue;
+        if (flags & 1) throw new Error('Password-protected ZIP files are not supported.');
+        if (uncompressedSize > 260 * 1024 * 1024) throw new Error('A file in this archive is too large to import safely.');
+        totalBytes += uncompressedSize;
+        if (totalBytes > 700 * 1024 * 1024) throw new Error('This archive is too large for the browser to unpack safely.');
+        if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error('A ZIP entry is damaged.');
+        const localNameLen = view.getUint16(localOffset + 26, true);
+        const localExtraLen = view.getUint16(localOffset + 28, true);
+        const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+        const compressed = new Uint8Array(buffer, dataStart, compressedSize);
+        let bytes;
+        if (method === 0) bytes = new Uint8Array(compressed);
+        else if (method === 8) {
+          if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unpack compressed ZIP files. Try an extracted HTML client.');
+          try {
+            const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+            bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+          } catch (e) {
+            throw new Error('Could not unpack ' + name + '. Try the matching HTML file from the archive.');
+          }
+        } else throw new Error('ZIP compression method ' + method + ' is not supported.');
+        files.push({ path: name, bytes });
+      }
+      if (!files.length) throw new Error('No usable files were found in that ZIP.');
+      return files;
+    }
+    function chooseMainHtml(files) {
+      const html = files.filter((f) => /\.html?$/i.test(f.path));
+      if (!html.length) throw new Error('No HTML client was found. Choose an Eaglercraft .html file or ZIP containing one.');
+      const score = (p) => {
+        const name = p.toLowerCase();
+        return (name.includes('eagler') ? 100 : 0) + (/\/index\.html$|^index\.html$/.test(name) ? 30 : 0) + (/client|offline/.test(name) ? 10 : 0) - (name.includes('readme') ? 100 : 0);
+      };
+      return html.sort((a,b) => score(b.path) - score(a.path))[0];
+    }
+    async function importFile(file) {
+      if (!file) return;
+      try {
+        notify('Checking ' + file.name + '…');
+        const details = await inspectClientBlob(file, file.name, false);
+        await saveClientToFiles(file, details);
+        await renderLibrary();
+        await renderReleases();
+        notify('Saved to WebDesk Files · IndexedDB / home / Eaglercraft');
+      } catch (error) {
+        console.error('[Eaglercraft] add client failed', error);
+        notify(error && error.message ? error.message : 'Could not add that client');
+      } finally {
+        fileInput.value = '';
+      }
+    }
+    async function launchClient(client) {
+      try {
+        if (!client) throw new Error('Choose an installation first.');
+        notify('Opening from WebDesk Files…');
+        const entry = await getClientFileFromFiles(client.fsEntryId);
+        const blob = await contentToBlob(entry.content, entry.name);
+        const details = await inspectClientBlob(blob, entry.name, true);
+        startClient({ ...client, name: cleanName(entry.name), version: details.version || entry.eaglercraftVersion || client.version, mainPath: details.mainPath, files: details.files, bytesTotal: details.bytesTotal });
+      } catch (error) {
+        console.error('[Eaglercraft] launch failed', error);
+        notify(error && error.message ? error.message : 'Could not open this client');
+      }
+    }
+    async function responseToBlob(response, onProgress) {
+      if (!response.body || !response.body.getReader) return await response.blob();
+      const reader = response.body.getReader();
+      const chunks = [];
+      let received = 0;
+      const total = Number(response.headers.get('content-length')) || 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.byteLength;
+        if (onProgress) onProgress(received, total);
+      }
+      return new Blob(chunks, { type: response.headers.get('content-type') || 'application/zip' });
+    }
+    async function installRelease(release, button) {
+      if (!release || (button && button.disabled)) return;
+      const originalText = button ? button.textContent : '';
+      if (button) { button.disabled = true; button.textContent = 'Connecting…'; }
+      try {
+        notify('Downloading ' + release.name + '…');
+        const response = await fetch(release.url, { mode: 'cors', credentials: 'omit', cache: 'no-cache' });
+        if (!response.ok) throw new Error('Official download failed (HTTP ' + response.status + '). Try again later.');
+        const blob = await responseToBlob(response, (received, total) => {
+          if (button && total) button.textContent = 'Downloading ' + Math.min(99, Math.floor(received / total * 100)) + '%';
+        });
+        const file = new File([blob], release.fileName, { type: 'application/zip' });
+        if (button) button.textContent = 'Checking client…';
+        const details = await inspectClientBlob(file, file.name, false);
+        if (button) button.textContent = 'Saving to Files…';
+        await saveClientToFiles(file, details, release);
+        await renderLibrary();
+        await renderReleases();
+        notify(release.name + ' saved to WebDesk Files · ready to play');
+      } catch (error) {
+        console.error('[Eaglercraft] direct download failed', error);
+        const message = error && error.name === 'QuotaExceededError'
+          ? 'WebDesk Files is out of browser storage. Free space and retry.'
+          : (error && error.message ? error.message : 'Could not download this release');
+        notify(message);
+        if (button) { button.disabled = false; button.textContent = originalText || 'Install'; }
+      }
+    }
+    function normalizeReference(ref, fromPath) {
+      let value = String(ref || '').trim().replace(/\\/g, '/');
+      if (!value || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|data:|blob:|mailto:|tel:)/i.test(value)) return null;
+      value = value.split('#')[0].split('?')[0];
+      const base = value.startsWith('/') ? [] : safePath(fromPath).split('/').slice(0, -1);
+      for (const part of value.replace(/^\/+/, '').split('/')) {
+        if (!part || part === '.') continue;
+        if (part === '..') { if (base.length) base.pop(); }
+        else base.push(part);
+      }
+      return base.join('/').toLowerCase();
+    }
+    function makeVirtualClient(client) {
+      const urlMap = new Map();
+      const sourceMap = new Map();
+      for (const file of client.files || []) {
+        const path = safePath(file.path);
+        const bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes || []);
+        sourceMap.set(path.toLowerCase(), { path, bytes });
+        urlMap.set(path.toLowerCase(), URL.createObjectURL(new Blob([bytes], { type: mimeFor(path) })));
+      }
+      if (!sourceMap.has(String(client.mainPath || '').toLowerCase())) throw new Error('The saved client entry file is missing. Remove and import it again.');
+      const mapTextPaths = (text, currentPath) => String(text).replace(/(["'])([^"'\r\n]{1,260})\1/g, (match, quote, value) => {
+        if (!/\.(?:js|mjs|wasm|css|png|jpe?g|webp|gif|svg|json|woff2?|ttf|ogg|mp3|wav)(?:[?#][^"']*)?$/i.test(value)) return match;
+        const key = normalizeReference(value, currentPath);
+        if (!key || !urlMap.has(key)) return match;
+        return quote + urlMap.get(key) + quote;
+      });
+      for (const [key, file] of sourceMap) {
+        const ext = extension(file.path);
+        if (ext !== 'css' && ext !== 'js' && ext !== 'mjs') continue;
+        const text = bytesToText(file.bytes);
+        const rewritten = ext === 'css'
+          ? text.replace(/url\(\s*(["']?)([^)'"\s]+)\1\s*\)/gi, (match, q, ref) => {
+              const localKey = normalizeReference(ref, file.path);
+              return localKey && urlMap.has(localKey) ? 'url("' + urlMap.get(localKey) + '")' : match;
+            })
+          : mapTextPaths(text, file.path);
+        const updated = URL.createObjectURL(new Blob([rewritten], { type: mimeFor(file.path) }));
+        const old = urlMap.get(key);
+        if (old) URL.revokeObjectURL(old);
+        urlMap.set(key, updated);
+      }
+      const main = sourceMap.get(String(client.mainPath).toLowerCase());
+      const parsed = new DOMParser().parseFromString(bytesToText(main.bytes), 'text/html');
+      parsed.querySelectorAll('base').forEach((base) => base.remove());
+      const rewriteAttr = (node, attr, fromPath) => {
+        const value = node.getAttribute(attr);
+        const key = normalizeReference(value, fromPath);
+        if (key && urlMap.has(key)) node.setAttribute(attr, urlMap.get(key));
+      };
+      parsed.querySelectorAll('[src],[href],[poster],[data]').forEach((node) => {
+        ['src','href','poster','data'].forEach((attr) => rewriteAttr(node, attr, client.mainPath));
+      });
+      parsed.querySelectorAll('[srcset]').forEach((node) => {
+        const srcset = node.getAttribute('srcset').split(',').map((part) => {
+          const bits = part.trim().split(/\s+/);
+          const key = normalizeReference(bits[0], client.mainPath);
+          if (key && urlMap.has(key)) bits[0] = urlMap.get(key);
+          return bits.join(' ');
+        }).join(', ');
+        node.setAttribute('srcset', srcset);
+      });
+      parsed.querySelectorAll('script:not([src])').forEach((node) => { node.textContent = mapTextPaths(node.textContent, client.mainPath); });
+      const result = '<!doctype html>\n' + parsed.documentElement.outerHTML;
+      const launchUrl = URL.createObjectURL(new Blob([result], { type: 'text/html;charset=utf-8' }));
+      return { launchUrl, urls: Array.from(urlMap.values()).concat(launchUrl) };
+    }
+    function startClient(client) {
+      try {
+        stopClient(false);
+        activeClient = client;
+        const built = makeVirtualClient(client);
+        activeUrls = built.urls;
+        const displayName = client.name || 'Eaglercraft';
+        const versionLabel = client.version && !displayName.toLowerCase().includes(String(client.version).toLowerCase()) ? ' · ' + client.version : '';
+        libraryView.style.display = 'none';
+        root.classList.add('playing');
+        playView.classList.add('active');
+        gameFrame.src = built.launchUrl;
+        gameFrame.focus({ preventScroll: true });
+        gameFrame.addEventListener('load', () => {
+          try { gameFrame.contentWindow.focus(); } catch (_) {}
+          notify('Client loaded · click inside the game to focus controls');
+        }, { once: true });
+        startPadLoop();
+      } catch (error) {
+        console.error('[Eaglercraft] launch failed', error);
+        notify(error && error.message ? error.message : 'Could not open this client');
+      }
+    }
+    function releaseAllInputs() {
+      for (const key of Array.from(heldKeys)) sendKey(key, false);
+      for (const button of Array.from(heldMouse)) sendMouse(button, false);
+      heldKeys.clear();
+      heldMouse.clear();
+    }
+    function stopClient(returnHome = true) {
+      releaseAllInputs();
+      try { gameFrame.src = 'about:blank'; } catch (_) {}
+      activeUrls.forEach((url) => { try { URL.revokeObjectURL(url); } catch (_) {} });
+      activeUrls = [];
+      activeClient = null;
+      root.classList.remove('playing');
+      if (returnHome) {
+        playView.classList.remove('active');
+        libraryView.style.display = '';
+        gameFrame.removeAttribute('src');
+      }
+    }
+    function frameDocument() {
+      try { return gameFrame.contentDocument || gameFrame.contentWindow.document; } catch (_) { return null; }
+    }
+    function keyInfo(key) {
+      const table = { ' ': [' ','Space',32], Shift: ['Shift','ShiftLeft',16], Control: ['Control','ControlLeft',17], Escape: ['Escape','Escape',27], Enter: ['Enter','Enter',13], ArrowUp: ['ArrowUp','ArrowUp',38], ArrowDown: ['ArrowDown','ArrowDown',40], ArrowLeft: ['ArrowLeft','ArrowLeft',37], ArrowRight: ['ArrowRight','ArrowRight',39], F5: ['F5','F5',116] };
+      if (table[key]) return table[key];
+      if (/^[a-z]$/i.test(key)) return [key.toLowerCase(), 'Key' + key.toUpperCase(), key.toUpperCase().charCodeAt(0)];
+      return [key, key, 0];
+    }
+    function sendKey(key, down) {
+      const doc = frameDocument();
+      if (!doc) return;
+      const win = doc.defaultView;
+      const info = keyInfo(key);
+      const target = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc;
+      const event = new win.KeyboardEvent(down ? 'keydown' : 'keyup', { key: info[0], code: info[1], keyCode: info[2], which: info[2], bubbles: true, cancelable: true, repeat: !!down });
+      try { Object.defineProperty(event, 'keyCode', { get: () => info[2] }); Object.defineProperty(event, 'which', { get: () => info[2] }); } catch (_) {}
+      target.dispatchEvent(event);
+    }
+    function sendMouse(button, down) {
+      const doc = frameDocument();
+      if (!doc) return;
+      const win = doc.defaultView;
+      const canvas = doc.querySelector('canvas') || doc.body || doc.documentElement;
+      const event = new win.MouseEvent(down ? 'mousedown' : 'mouseup', { bubbles: true, cancelable: true, button, buttons: down ? (1 << button) : 0, view: win });
+      canvas.dispatchEvent(event);
+      if (!down) canvas.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, button, view: win }));
+    }
+    function sendLook(dx, dy) {
+      const doc = frameDocument();
+      if (!doc || (!dx && !dy)) return;
+      const win = doc.defaultView;
+      const canvas = doc.querySelector('canvas') || doc.body || doc.documentElement;
+      const rect = canvas.getBoundingClientRect();
+      const event = new win.MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, movementX: dx, movementY: dy, button: -1, view: win });
+      canvas.dispatchEvent(event);
+    }
+    function sendWheel(direction) {
+      const doc = frameDocument();
+      if (!doc) return;
+      const win = doc.defaultView;
+      const canvas = doc.querySelector('canvas') || doc.body || doc.documentElement;
+      canvas.dispatchEvent(new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: direction * 120, deltaMode: 0 }));
+    }
+    function loadPadSettings() {
+      const fallback = { enabled: true, sensitivity: 85, deadzone: 22, invertY: false, map: { ...PAD_MAP_DEFAULTS } };
+      try {
+        const saved = JSON.parse(localStorage.getItem(PAD_SETTINGS_KEY) || '{}');
+        return { ...fallback, ...saved, map: { ...fallback.map, ...(saved.map || {}) } };
+      } catch (_) { return fallback; }
+    }
+    function savePadSettings() {
+      localStorage.setItem(PAD_SETTINGS_KEY, JSON.stringify(padSettings));
+      const sensitivity = document.getElementById('sensitivity-value');
+      const deadzone = document.getElementById('deadzone-value');
+      if (sensitivity) sensitivity.textContent = padSettings.sensitivity + '%';
+      if (deadzone) deadzone.textContent = padSettings.deadzone + '%';
+    }
+    function renderButtonMap() {
+      const list = document.getElementById('button-map-list');
+      if (!list) return;
+      list.replaceChildren();
+      PAD_ACTIONS.forEach(([action, label]) => {
+        const row = document.createElement('label');
+        row.className = 'map-row';
+        const name = document.createElement('span');
+        name.textContent = label;
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', label + ' controller button');
+        select.innerHTML = '<option value="-1">Disabled</option>' + PAD_BUTTON_NAMES.map((name, index) => '<option value="' + index + '">' + (index + 1) + ' · ' + escapeHtml(name) + '</option>').join('');
+        select.value = String(padSettings.map[action] == null ? -1 : padSettings.map[action]);
+        select.addEventListener('change', () => {
+          padSettings.map[action] = Number(select.value);
+          savePadSettings();
+        });
+        row.append(name, select);
+        list.appendChild(row);
+      });
+    }
+    function updateControllerTest(pad) {
+      const status = document.getElementById('controller-test-status');
+      if (status) {
+        const message = pad ? 'Connected: ' + ((pad.id || 'Controller').split('(')[0].trim() || 'Controller') : (navigator.getGamepads ? 'No controller detected · press a controller button to connect' : 'This browser does not provide Gamepad support');
+        if (status.textContent !== message) status.textContent = message;
+      }
+      const grid = document.getElementById('controller-button-grid');
+      const count = pad && pad.buttons ? pad.buttons.length : 0;
+      if (!grid) return;
+      if (grid.children.length !== count) {
+        grid.replaceChildren();
+        for (let i = 0; i < count; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'controller-button';
+          cell.dataset.controllerButton = String(i);
+          cell.textContent = PAD_BUTTON_NAMES[i] || ('Button ' + (i + 1));
+          grid.appendChild(cell);
+        }
+      }
+      Array.from(grid.children).forEach((cell, index) => cell.classList.toggle('pressed', !!(pad && pad.buttons[index] && (pad.buttons[index].pressed || pad.buttons[index].value > 0.55))));
+      for (let i = 0; i < 4; i++) {
+        const value = Number(pad && pad.axes && pad.axes[i] || 0);
+        const marker = document.querySelector('[data-axis-marker="' + i + '"]');
+        const label = document.querySelector('[data-axis-value="' + i + '"]');
+        if (marker) marker.style.left = ((Math.max(-1, Math.min(1, value)) + 1) * 50) + '%';
+        if (label) label.textContent = value.toFixed(2);
+      }
+    }
+    function isPressed(pad, index) {
+      const button = pad.buttons && pad.buttons[index];
+      return !!(button && (button.pressed || button.value > 0.55));
+    }
+    function isEdge(pad, index) {
+      const key = pad.index + ':' + index;
+      const now = isPressed(pad, index);
+      const old = !!lastPadButtons[key];
+      lastPadButtons[key] = now;
+      return now && !old;
+    }
+    function updatePadStatus(text, connected) {
+      const status = document.getElementById('controller-test-status');
+      if (status) status.textContent = text || (connected ? 'Controller connected' : 'No controller detected');
+    }
+    function getHostContext() {
+      try {
+        const top = window.top;
+        const wm = top && top.WebDesk && top.WebDesk.windowManager;
+        const frame = window.frameElement;
+        const shell = frame && frame.closest('.app-window');
+        const appId = shell && shell.dataset.appId;
+        return { top, wm, frame, shell, appId, win: appId && wm && wm.openWindows.get(appId) };
+      } catch (_) { return {}; }
+    }
+    function activeWindowHasFocus() {
+      const { wm, appId, win } = getHostContext();
+      if (!wm || !appId || !win) return true;
+      if (win.state !== 'open' || !win.element || !win.element.isConnected) return false;
+      const myZ = Number(win.element.style.zIndex || 0);
+      for (const [id, other] of wm.openWindows) {
+        if (id === appId || other.state !== 'open' || !other.element) continue;
+        if (Number(other.element.style.zIndex || 0) > myZ) return false;
+      }
+      return true;
+    }
+    function setKeyState(key, down) {
+      const before = heldKeys.has(key);
+      if (down && !before) { heldKeys.add(key); sendKey(key, true); }
+      else if (!down && before) { heldKeys.delete(key); sendKey(key, false); }
+    }
+    function setMouseState(button, down) {
+      const before = heldMouse.has(button);
+      if (down && !before) { heldMouse.add(button); sendMouse(button, true); }
+      else if (!down && before) { heldMouse.delete(button); sendMouse(button, false); }
+    }
+    function mappedPressed(pad, action) {
+      const index = Number(padSettings.map[action]);
+      return Number.isInteger(index) && index >= 0 && isPressed(pad, index);
+    }
+    function mappedEdge(pad, action) {
+      const index = Number(padSettings.map[action]);
+      return Number.isInteger(index) && index >= 0 && isEdge(pad, index);
+    }
+    function launcherFocusables() {
+      return Array.from(document.querySelectorAll('#eagler-app button:not(:disabled), #eagler-app a[href], #eagler-app select, #eagler-app input:not([type="file"]), #eagler-app [tabindex="0"]'))
+        .filter((el) => !el.closest('.screen-page:not(.active)') && !el.closest('.play-view') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+    }
+    function setLauncherFocus(index) {
+      const items = launcherFocusables();
+      if (!items.length) return;
+      if (launcherFocusedElement) launcherFocusedElement.classList.remove('controller-focus');
+      launcherFocusIndex = Math.max(0, Math.min(index, items.length - 1));
+      launcherFocusedElement = items[launcherFocusIndex];
+      launcherFocusedElement.classList.add('controller-focus');
+      try { launcherFocusedElement.focus({ preventScroll: true }); } catch (_) { launcherFocusedElement.focus(); }
+    }
+    function moveLauncherFocus(direction) {
+      const items = launcherFocusables();
+      if (!items.length) return;
+      const current = items.indexOf(launcherFocusedElement);
+      const start = current < 0 ? launcherFocusIndex : current;
+      if ((direction === 'left' || direction === 'right') && launcherFocusedElement) {
+        if (launcherFocusedElement.tagName === 'SELECT') {
+          const select = launcherFocusedElement;
+          select.selectedIndex = Math.max(0, Math.min(select.options.length - 1, select.selectedIndex + (direction === 'right' ? 1 : -1)));
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        if (launcherFocusedElement.type === 'range') {
+          const range = launcherFocusedElement;
+          const step = Number(range.step) || 1;
+          range.value = String(Number(range.value) + (direction === 'right' ? step : -step));
+          range.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
+      }
+      const delta = direction === 'right' || direction === 'down' ? 1 : -1;
+      setLauncherFocus((start + delta + items.length) % items.length);
+    }
+    function launcherBack() {
+      const activeTab = document.querySelector('[data-launcher-tab].active')?.dataset.launcherTab || 'play';
+      if (activeTab !== 'play') setLauncherTab('play');
+      else if (GAMES_EMBED) returnToGames();
+    }
+    function pollLauncherController(pad, now) {
+      const dead = Math.max(0.08, Number(padSettings.deadzone || 22) / 100);
+      const axes = pad.axes || [];
+      let direction = '';
+      if (mappedPressed(pad, 'menuUp') || Number(axes[1] || 0) < -dead) direction = 'up';
+      else if (mappedPressed(pad, 'menuDown') || Number(axes[1] || 0) > dead) direction = 'down';
+      else if (mappedPressed(pad, 'menuLeft') || Number(axes[0] || 0) < -dead) direction = 'left';
+      else if (mappedPressed(pad, 'menuRight') || Number(axes[0] || 0) > dead) direction = 'right';
+      if (direction && (direction !== navDirection || now >= navRepeatAt)) {
+        const changed = direction !== navDirection;
+        moveLauncherFocus(direction);
+        navDirection = direction;
+        navRepeatAt = now + (changed ? 320 : 150);
+      } else if (!direction) navDirection = '';
+      if (mappedEdge(pad, 'confirm')) launcherFocusedElement?.click();
+      if (mappedEdge(pad, 'back')) launcherBack();
+    }
+    function pollGameplayController(pad, now) {
+      const dead = Math.max(0.08, Number(padSettings.deadzone || 22) / 100);
+      const axis = (i) => Number(pad.axes && pad.axes[i] || 0);
+      const leftX = axis(0), leftY = axis(1), rightX = axis(2), rightY = axis(3);
+      const desiredKeys = new Set();
+      if (leftY < -dead) { desiredKeys.add('w'); desiredKeys.add('ArrowUp'); }
+      if (leftY > dead) { desiredKeys.add('s'); desiredKeys.add('ArrowDown'); }
+      if (leftX < -dead) { desiredKeys.add('a'); desiredKeys.add('ArrowLeft'); }
+      if (leftX > dead) { desiredKeys.add('d'); desiredKeys.add('ArrowRight'); }
+      if (mappedPressed(pad, 'menuUp')) { desiredKeys.add('ArrowUp'); desiredKeys.add('w'); }
+      if (mappedPressed(pad, 'menuDown')) { desiredKeys.add('ArrowDown'); desiredKeys.add('s'); }
+      if (mappedPressed(pad, 'menuLeft')) { desiredKeys.add('ArrowLeft'); desiredKeys.add('a'); }
+      if (mappedPressed(pad, 'menuRight')) { desiredKeys.add('ArrowRight'); desiredKeys.add('d'); }
+      let direction = '';
+      if (desiredKeys.has('ArrowUp')) direction = 'up';
+      else if (desiredKeys.has('ArrowDown')) direction = 'down';
+      else if (desiredKeys.has('ArrowLeft')) direction = 'left';
+      else if (desiredKeys.has('ArrowRight')) direction = 'right';
+      if (direction && (direction !== navDirection || now >= navRepeatAt)) {
+        const changed = direction !== navDirection;
+        sendKey({ up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[direction], true);
+        navDirection = direction;
+        navRepeatAt = now + (changed ? 320 : 150);
+      } else if (!direction) navDirection = '';
+      if (mappedPressed(pad, 'confirm')) desiredKeys.add('Enter');
+      if (mappedPressed(pad, 'back') || mappedPressed(pad, 'pause')) desiredKeys.add('Escape');
+      if (mappedPressed(pad, 'jump')) desiredKeys.add(' ');
+      if (mappedPressed(pad, 'inventory')) desiredKeys.add('e');
+      if (mappedPressed(pad, 'drop')) desiredKeys.add('q');
+      if (mappedPressed(pad, 'sprint')) desiredKeys.add('Control');
+      if (mappedPressed(pad, 'sneak')) desiredKeys.add('Shift');
+      for (const key of ['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape',' ','e','q','Control','Shift']) setKeyState(key, desiredKeys.has(key));
+      setMouseState(0, mappedPressed(pad, 'attack'));
+      setMouseState(2, mappedPressed(pad, 'use'));
+      if (mappedEdge(pad, 'hotbarPrev')) sendWheel(-1);
+      if (mappedEdge(pad, 'hotbarNext')) sendWheel(1);
+      const sensitivity = Math.max(0.25, Number(padSettings.sensitivity || 85) / 100);
+      const invert = padSettings.invertY ? -1 : 1;
+      const lookX = Math.abs(rightX) < dead ? 0 : rightX * 14 * sensitivity;
+      const lookY = Math.abs(rightY) < dead ? 0 : rightY * 14 * sensitivity * invert;
+      if (lookX || lookY) sendLook(lookX, lookY);
+    }
+    function pollGamepad() {
+      if (!root.isConnected) { releaseAllInputs(); stopPadLoop(); return; }
+      let pad = null;
+      try { pad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) || null : null; } catch (_) {}
+      updateControllerTest(pad);
+      const canControl = !!(pad && padSettings.enabled && activeWindowHasFocus());
+      const controllingGame = !!(activeClient && canControl);
+      const context = getHostContext();
+      window.WebDeskGamepadOwner = controllingGame ? (context.appId || 'uml') : null;
+      if (canControl && activeClient) pollGameplayController(pad, performance.now());
+      else if (canControl) pollLauncherController(pad, performance.now());
+      else if (wasControlling) releaseAllInputs();
+      wasControlling = controllingGame;
+      if (!pad) lastPadButtons = {};
+      padFrame = requestAnimationFrame(pollGamepad);
+    }
+    function startPadLoop() {
+      stopPadLoop();
+      lastPadButtons = {};
+      wasControlling = false;
+      padFrame = requestAnimationFrame(pollGamepad);
+    }
+    function stopPadLoop() {
+      if (padFrame) cancelAnimationFrame(padFrame);
+      padFrame = 0;
+      if (window.WebDeskGamepadOwner) window.WebDeskGamepadOwner = null;
+      lastPadButtons = {};
+    }
+    function returnToGames() {
+      stopClient(false);
+      const context = getHostContext();
+      const embeddedFromGames = context.appId === 'games' || new URLSearchParams(location.search).get('gamesEmbed') === 'true';
+      if (embeddedFromGames) {
+        const frame = context.win?.element?.querySelector('iframe') || context.frame;
+        const home = context.win?.config?.url || 'https://76836.github.io/games?embed=true';
+        if (frame) frame.src = home;
+        else location.replace(home);
+        return;
+      }
+      const wm = context.wm;
+      if (!wm) { notify('Open this app from WebDesk to return to Games Launcher'); return; }
+      const existing = wm.openWindows.get('games');
+      if (existing && existing.state === 'minimized') wm.restoreWindow('games');
+      else if (existing) existing.element.style.zIndex = ++wm.nextZIndex;
+      else {
+        const cfg = wm.appConfigs.get('games');
+        if (cfg) wm.createWindow('games', cfg);
+      }
+      if (context.appId && context.appId !== 'games') wm.closeWindow(context.appId);
+    }
+
+    function setLauncherTab(tab) {
+      document.querySelectorAll('[data-launcher-tab]').forEach((button) => {
+        const active = button.dataset.launcherTab === tab;
+        button.classList.toggle('active', active);
+        if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+      });
+      document.querySelectorAll('[data-tab-panel]').forEach((panel) => panel.classList.toggle('active', panel.dataset.tabPanel === tab));
+      const titles = { play: 'Unofficial Minecraft Launcher', installations: 'Installations', skins: 'Skins', 'patch-notes': 'Patch Notes', settings: 'Settings' };
+      document.getElementById('page-title').textContent = titles[tab] || titles.play;
+      document.getElementById('play-dock').style.display = tab === 'play' ? 'flex' : 'none';
+      launcherFocusedElement?.classList.remove('controller-focus');
+      launcherFocusedElement = null;
+      launcherFocusIndex = 0;
+      if (tab === 'installations') renderReleases().catch((error) => console.error('[Eaglercraft] release catalog failed', error));
+    }
+    document.querySelectorAll('[data-launcher-tab]').forEach((button) => button.addEventListener('click', () => setLauncherTab(button.dataset.launcherTab)));
+    document.getElementById('import-main').addEventListener('click', () => fileInput.click());
+    document.getElementById('import-installation').addEventListener('click', () => fileInput.click());
+    document.getElementById('hero-install').addEventListener('click', () => setLauncherTab('installations'));
+    document.getElementById('skins-play').addEventListener('click', () => setLauncherTab('play'));
+    document.getElementById('notes-install').addEventListener('click', () => setLauncherTab('installations'));
+    document.getElementById('play-version').addEventListener('change', (event) => {
+      localStorage.setItem('WebDesk_Eaglercraft_Selected', event.target.value);
+      const name = event.target.selectedOptions[0]?.textContent || 'Eaglercraft client';
+      document.getElementById('play-meta').innerHTML = '<strong>' + escapeHtml(name) + '</strong>Saved in WebDesk Files · IndexedDB';
+    });
+    document.getElementById('play-main').addEventListener('click', async () => {
+      const selectedId = document.getElementById('play-version').value;
+      if (!selectedId) { setLauncherTab('installations'); return; }
+      const clients = await allClients();
+      const client = clients.find((item) => item.id === selectedId);
+      await launchClient(client);
+    });
+    document.getElementById('controls-open').addEventListener('click', () => setLauncherTab('settings'));
+    document.getElementById('games-back').addEventListener('click', returnToGames);
+    fileInput.addEventListener('change', () => importFile(fileInput.files && fileInput.files[0]));
+    document.getElementById('pad-enabled').checked = !!padSettings.enabled;
+    document.getElementById('look-sensitivity').value = padSettings.sensitivity;
+    document.getElementById('stick-deadzone').value = padSettings.deadzone;
+    document.getElementById('invert-look').checked = !!padSettings.invertY;
+    document.getElementById('sensitivity-value').textContent = padSettings.sensitivity + '%';
+    document.getElementById('deadzone-value').textContent = padSettings.deadzone + '%';
+    renderButtonMap();
+    document.getElementById('pad-enabled').addEventListener('change', (event) => { padSettings.enabled = event.target.checked; savePadSettings(); });
+    document.getElementById('look-sensitivity').addEventListener('input', (event) => { padSettings.sensitivity = Number(event.target.value); savePadSettings(); });
+    document.getElementById('stick-deadzone').addEventListener('input', (event) => { padSettings.deadzone = Number(event.target.value); savePadSettings(); });
+    document.getElementById('invert-look').addEventListener('change', (event) => { padSettings.invertY = event.target.checked; savePadSettings(); });
+
+    let dragCounter = 0;
+    root.addEventListener('dragenter', (event) => { event.preventDefault(); dragCounter++; dragShade.classList.add('on'); });
+    root.addEventListener('dragover', (event) => { event.preventDefault(); });
+    root.addEventListener('dragleave', (event) => { event.preventDefault(); dragCounter = Math.max(0, dragCounter - 1); if (!dragCounter) dragShade.classList.remove('on'); });
+    root.addEventListener('drop', (event) => {
+      event.preventDefault(); dragCounter = 0; dragShade.classList.remove('on');
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) importFile(file);
+    });
+    window.addEventListener('gamepadconnected', (event) => { updatePadStatus('Connected: ' + ((event.gamepad.id || 'Controller').split('(')[0].trim()), true); });
+    window.addEventListener('gamepaddisconnected', () => { updatePadStatus('No controller detected · press a controller button to connect', false); });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !activeClient) launcherBack();
+    });
+
+    renderReleases().catch((error) => { console.error('[Eaglercraft] release catalog failed', error); });
+    renderLibrary().catch((error) => { console.error('[Eaglercraft] library failed', error); notify('Could not open WebDesk Files'); });
+    startPadLoop();
+  })();
+  </script>
+</body>
+</html>

@@ -344,6 +344,7 @@
             { title: "Clock", path: "webdesk/mobile/v1/apps/clock.html", iconUrl: "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%2523a8c7fa%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M12%207v5l3%202%27/%3E%3C/svg%3E", category: "Mobile", developer: "76836" },
             
             { title: "Games Launcher", path: "games?embed=true", iconUrl: "https://76836.github.io/webdesk/v4/apps/icons/games-launcher.svg", category: "Games", developer: "76836", gamesMode: true },
+            { title: "Unofficial Minecraft Launcher", path: "webdesk/v4/apps/UML/index.html", iconUrl: BASE_URL + "webdesk/v4/apps/UML/icons/uml-logo.svg", category: "Games", developer: "76836", gamesMode: true, size: { width: "96vw", height: "90vh" } },
             { title: "Calculator", path: "CalculatorXP", iconUrl: BASE_URL + "CalculatorXP/icon.png", category: "Tools", developer: "76836" },
             { title: "CtrlBox", path: "ctrlbox", iconUrl: BASE_URL + "ctrlbox/apple-touch-icon.png", category: "Tools", developer: "76836" },
             { title: "Concentrate", path: "Concentrate", iconUrl: BASE_URL + "Concentrate/icon.png", category: "Productivity", developer: "76836" },
@@ -433,7 +434,13 @@
             if (item.gamesMode) extra.gamesMode = true;
             if (item.WDNative) extra.WDNative = true;
             if (item.size) extra.size = item.size;
-            createApp(item.title, resolveUrl(item.path), item.iconUrl || FALLBACK_ICON, extra);
+            const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
+            const previewUml = localPreview && item.title === "Unofficial Minecraft Launcher";
+            const url = previewUml
+                ? new URL("./UML/index.html", location.href).href
+                : resolveUrl(item.path);
+            const icon = previewUml ? new URL("./UML/icons/uml-logo.svg", location.href).href : item.iconUrl || FALLBACK_ICON;
+            createApp(item.title, url, icon, extra);
         }
 
         function cardHtml(entry, isInstalled) {
@@ -452,7 +459,7 @@
             <article class="app-card" data-id="${id}">
                 <div class="app-icon-wrap" data-letter="${letter}">
                     <img src="${icon}" alt="" loading="lazy"
-                         onerror="this.remove(); this.parentElement.textContent=this.parentElement.dataset.letter;">
+                         onerror="const parent=this.parentElement; this.remove(); if(parent) parent.textContent=parent.dataset.letter || '';">
                 </div>
                 <div class="app-meta">
                     <h3 class="app-title">${title.replace(/</g, "&lt;")}</h3>
@@ -467,9 +474,13 @@
             const installed = getStored();
             const installedIds = new Set(installed.map((a) => a.id));
             const q = searchQuery.trim().toLowerCase();
+            const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
 
             const catalogEntries = catalog.map((item) => ({
                 ...item,
+                iconUrl: localPreview && item.title === "Unofficial Minecraft Launcher"
+                    ? new URL("./UML/icons/uml-logo.svg", location.href).href
+                    : item.iconUrl,
                 id: appIdFromTitle(item.title),
                 fullUrl: resolveUrl(item.path),
                 isInstalled: installedIds.has(appIdFromTitle(item.title))

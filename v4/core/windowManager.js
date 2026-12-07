@@ -246,13 +246,13 @@ class WindowManager {
             isMaximized: false,
             oldRect: null,
             config,
-            native: !!(config.WDNative || config.wdNative)
+            native: !!config.WDNative
         });
 
         this.setupWindowEvents(id);
         this.resizeManager.setupResizeHandlers(windowEl);
 
-        if (config.WDNative || config.wdNative) {
+        if (config.WDNative) {
             this.loadNativeApp(id, content, launchUrl).catch((err) => {
                 console.error('[WebDesk WDNative]', err);
                 content.innerHTML = '';

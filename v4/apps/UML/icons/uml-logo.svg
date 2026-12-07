@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">UML isometric cube logo</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#33452b"/>
+      <stop offset="1" stop-color="#1c261b"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b8e181"/>
+      <stop offset="1" stop-color="#75b54b"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#866f48"/>
+      <stop offset="1" stop-color="#59472f"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#6e5c3c"/>
+      <stop offset="1" stop-color="#423725"/>
+    </linearGradient>
+    <clipPath id="top-face"><path d="M8 20 31.5 7 56 20 32 33Z"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="9" fill="url(#tile)" stroke="#9fcf70" stroke-opacity=".45"/>
+  <path d="M8 20 32 33v26L8 46Z" fill="url(#left)" stroke="#e4d2a2" stroke-opacity=".38" stroke-width="1.2"/>
+  <path d="M32 33 56 20v26L32 59Z" fill="url(#right)" stroke="#e4d2a2" stroke-opacity=".3" stroke-width="1.2"/>
+  <path d="M8 20 31.5 7 56 20 32 33Z" fill="url(#top)" stroke="#e7f6d4" stroke-opacity=".8" stroke-width="1.4"/>
+  <g clip-path="url(#top-face)">
+    <text x="32" y="23.7" text-anchor="middle" textLength="29" lengthAdjust="spacingAndGlyphs" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="9" font-weight="950" letter-spacing="-.3" fill="#24351d" stroke="#e7f6d4" stroke-opacity=".38" stroke-width=".55" paint-order="stroke">UML</text>
+  </g>
+  <path d="M13 23v18l14 8V31Z" fill="#d8c18b" opacity=".11"/>
+  <path d="M37 36v17l14-8V27Z" fill="#231d15" opacity=".17"/>
+</svg>

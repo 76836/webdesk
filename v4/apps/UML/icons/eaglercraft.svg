@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pixel block">
+  <defs>
+    <linearGradient id="top" x1=".12" y1=".08" x2=".92" y2=".92">
+      <stop stop-color="#c7ed83"/><stop offset="1" stop-color="#6da84e"/>
+    </linearGradient>
+    <linearGradient id="front" x1=".1" y1="0" x2=".9" y2="1">
+      <stop stop-color="#9b8152"/><stop offset="1" stop-color="#5c4931"/>
+    </linearGradient>
+    <linearGradient id="side" x1=".1" y1="0" x2=".95" y2="1">
+      <stop stop-color="#756341"/><stop offset="1" stop-color="#403624"/>
+    </linearGradient>
+  </defs>
+  <path d="M9 20 31 8l24 12-23 13L9 20Z" fill="url(#top)" stroke="#e6f8c8" stroke-opacity=".65" stroke-width="1.5"/>
+  <path d="M9 20v27l23 11V33L9 20Z" fill="url(#front)" stroke="#e8d3a1" stroke-opacity=".3" stroke-width="1.5"/>
+  <path d="M32 33v25l23-12V20L32 33Z" fill="url(#side)" stroke="#e8d3a1" stroke-opacity=".22" stroke-width="1.5"/>
+  <path d="m16 23 7 4v6l-7-3v-7Zm0 13 7 3v6l-7-3v-6Zm10-8 4 2v8l-4-2v-8Z" fill="#c4a36e" opacity=".42"/>
+</svg>
