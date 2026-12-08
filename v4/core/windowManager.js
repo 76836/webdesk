@@ -1083,6 +1083,17 @@ class WindowManager {
         win.element.classList.remove('games-mode', 'maximized');
         const iframes = win.element.querySelectorAll('iframe');
         iframes.forEach(iframe => {
+            const isFirefoxApp = String(id).toLowerCase() === 'webapp-firefox' ||
+                String(win.config?.title || '').trim().toLowerCase() === 'firefox' ||
+                /(?:^|\/)firefox\.html(?:[?#]|$)/i.test(String(win.config?.url || ''));
+            if (isFirefoxApp) {
+                try {
+                    const frameWindow = iframe.contentWindow;
+                    frameWindow?.WebDeskFirefox?.dispose?.();
+                    frameWindow?.WebDeskTailscale?.releaseWisp?.(frameWindow);
+                } catch (_) {}
+            }
+            try { iframe.contentWindow?.stop?.(); } catch (_) {}
             iframe.src = 'about:blank';
             iframe.remove();
         });

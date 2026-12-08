@@ -13,19 +13,35 @@ class AppManager {
         this.restoreApps();
     }
 
-    registerApp(id, config) {
-        if (this.apps.has(id)) return;
+    registerApp(id, config = {}) {
+        const isFirefoxApp = (
+            String(id).toLowerCase() === 'webapp-firefox' ||
+            String(config.title || '').trim().toLowerCase() === 'firefox' ||
+            /(?:^|\/)firefox\.html(?:[?#]|$)/i.test(String(config.url || ''))
+        );
+        const appConfig = isFirefoxApp ? { ...config, WDNative: false } : config;
+
+        if (this.apps.has(id)) {
+            const existing = this.apps.get(id);
+            if (isFirefoxApp && (existing.WDNative || Object.prototype.hasOwnProperty.call(existing, 'keepAliveOnClose'))) {
+                existing.WDNative = false;
+                delete existing.keepAliveOnClose;
+                this.windows?.registerApp(id, existing);
+                this.saveApps();
+            }
+            return;
+        }
 
         // Default configuration
         const defaultConfig = {
-            title: config.title || id,
-            url: config.url || 'about:blank',
-            iconUrl: config.iconUrl || null,
-            pinned: config.pinned || false,
-            position: config.position || { x: 50, y: 50 },
-            size: config.size || { width: '80vw', height: '70vh' },
-            gamesMode: !!config.gamesMode,
-            WDNative: !!config.WDNative
+            title: appConfig.title || id,
+            url: appConfig.url || 'about:blank',
+            iconUrl: appConfig.iconUrl || null,
+            pinned: appConfig.pinned || false,
+            position: appConfig.position || { x: 50, y: 50 },
+            size: appConfig.size || { width: '80vw', height: '70vh' },
+            gamesMode: !!appConfig.gamesMode,
+            WDNative: !!appConfig.WDNative
         };
 
         this.apps.set(id, defaultConfig);

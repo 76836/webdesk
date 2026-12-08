@@ -50,6 +50,17 @@ class UIManager {
         document.dispatchEvent(new CustomEvent(eventName));
     }
 
+    setQuickSettingsVisibility(isOpen) {
+        const menu = this.elements.quickSettings;
+        if (!menu) return;
+        menu.classList.toggle('hidden', !isOpen);
+        if (!isOpen) {
+            const panel = menu.querySelector('#tailscale-panel');
+            if (panel) panel.hidden = true;
+            menu.querySelector('#internet-tile')?.setAttribute('aria-expanded', 'false');
+        }
+    }
+
     setupEventListeners() {
         this.elements.launcherButton?.addEventListener('click', () => {
             const isOpen = this.elements.launcher?.classList.contains('hidden');
@@ -66,7 +77,8 @@ class UIManager {
         });
 
         this.elements.statusArea?.addEventListener('click', () => {
-            this.elements.quickSettings?.classList.toggle('hidden');
+            const isOpening = this.elements.quickSettings?.classList.contains('hidden');
+            this.setQuickSettingsVisibility(Boolean(isOpening));
         });
 
         document.addEventListener('click', (e) => {
@@ -79,7 +91,7 @@ class UIManager {
             if (!this.elements.quickSettings?.classList.contains('hidden') &&
                 !this.elements.quickSettings.contains(e.target) &&
                 !this.elements.statusArea?.contains(e.target)) {
-                this.elements.quickSettings.classList.add('hidden');
+                this.setQuickSettingsVisibility(false);
             }
         });
     }
@@ -100,12 +112,142 @@ class QuickSettings {
         this.batteryStatus = this.menu.querySelector('#battery-status');
         this.fullscreenTile = this.menu.querySelector('#fullscreen-tile');
         this.fullscreenStatus = this.menu.querySelector('#fs-status');
+        this.internetTile = this.menu.querySelector('#internet-tile');
+        this.tailscalePanel = this.menu.querySelector('#tailscale-panel');
+        this.setTailscalePanelExpanded(false);
 
         this.setupSliders();
         this.setupTiles();
         this.initLightMode();
         this.updateFullscreenText();
         this.initBatteryStatus();
+        this.setupTailscalePanel();
+    }
+
+    setupTailscalePanel() {
+        if (!this.tailscalePanel || !window.WebDeskTailscale) return;
+
+        this.tailscale = window.WebDeskTailscale;
+        this.tailscaleState = this.tailscalePanel.querySelector('#tailscale-state');
+        this.tailscaleMessage = this.tailscalePanel.querySelector('#tailscale-message');
+        this.tailscaleConnect = this.tailscalePanel.querySelector('#tailscale-connect');
+        this.tailscaleLoginLink = this.tailscalePanel.querySelector('#tailscale-login-link');
+        this.tailscaleDisconnect = this.tailscalePanel.querySelector('#tailscale-disconnect');
+        this.tailscaleExitNode = this.tailscalePanel.querySelector('#tailscale-exit-node');
+        this.tailscaleBusy = false;
+        this.tailscaleActionError = '';
+
+        this.tailscaleConnect?.addEventListener('click', async () => {
+            this.tailscaleActionError = '';
+            this.tailscaleBusy = true;
+            this.renderTailscaleStatus(this.tailscale.status());
+            try {
+                await this.tailscale.connect();
+            } catch (error) {
+                this.tailscaleActionError = error?.message || 'Could not start Tailscale.';
+            } finally {
+                this.tailscaleBusy = false;
+                this.renderTailscaleStatus(this.tailscale.status());
+            }
+        });
+
+        this.tailscaleDisconnect?.addEventListener('click', async () => {
+            this.tailscaleActionError = '';
+            this.tailscaleBusy = true;
+            this.renderTailscaleStatus(this.tailscale.status());
+            try {
+                await this.tailscale.disconnect();
+            } catch (error) {
+                this.tailscaleActionError = error?.message || 'Could not disconnect Tailscale.';
+            } finally {
+                this.tailscaleBusy = false;
+                this.renderTailscaleStatus(this.tailscale.status());
+            }
+        });
+
+        this.tailscaleExitNode?.addEventListener('change', async (event) => {
+            const value = event.target.value;
+            this.tailscaleActionError = '';
+            this.tailscaleBusy = true;
+            this.renderTailscaleStatus(this.tailscale.status());
+            try {
+                await this.tailscale.setExitNode(value);
+            } catch (error) {
+                this.tailscaleActionError = error?.message || 'Could not set the exit node.';
+            } finally {
+                this.tailscaleBusy = false;
+                this.renderTailscaleStatus(this.tailscale.status());
+            }
+        });
+
+        this.tailscaleUnsubscribe = this.tailscale.onChange((status) => {
+            this.renderTailscaleStatus(status);
+        });
+        this.renderTailscaleStatus(this.tailscale.status());
+    }
+
+    renderTailscaleStatus(status) {
+        if (!status || !this.tailscaleState) return;
+        const state = status.state || 'idle';
+        const exits = Array.isArray(status.exits) ? status.exits : [];
+        const selected = status.selectedExit || '';
+        const selectedExit = exits.find((exit) =>
+            exit && (exit.address === selected || exit.name === selected)
+        );
+        const selectedOnline = Boolean(selectedExit && selectedExit.online === true);
+        const routingReady = state === 'Running' && Boolean(selected) && selectedOnline && !status.error && !this.tailscaleActionError;
+        const labels = {
+            idle: 'Not linked',
+            loading: 'Starting…',
+            NeedsLogin: 'Sign-in needed',
+            Starting: 'Connecting…',
+            Running: 'Connected',
+            error: 'Unavailable'
+        };
+        this.tailscaleState.textContent = routingReady ? 'Exit node selected' : (labels[state] || 'Tailscale status');
+        this.tailscalePanel.dataset.state = state;
+        this.tailscalePanel.dataset.routingReady = routingReady ? 'true' : 'false';
+
+        let message = 'Link Tailscale and choose an exit node for WebDesk apps that use its network bridge. The connection stays active until WebDesk reloads.';
+        if (state === 'loading') message = 'Starting Tailscale…';
+        else if (state === 'NeedsLogin') message = 'Sign in to Tailscale to link this device.';
+        else if (state === 'Starting') message = 'Connecting to Tailscale…';
+        else if (state === 'error') message = 'Tailscale could not be started.';
+        else if (state === 'Running' && routingReady) message = `WebDesk apps using the network bridge can route through ${selectedExit.name || selectedExit.address}. Tailscale stays active when an app closes.`;
+        else if (state === 'Running' && selected && !selectedOnline) message = 'The selected exit node is unavailable; the WebDesk network bridge is not ready.';
+        else if (state === 'Running' && exits.length === 0) message = 'Tailscale is connected, but no exit nodes are available for the WebDesk network bridge.';
+        else if (state === 'Running') message = 'Tailscale is connected. Choose an exit node for apps using the WebDesk network bridge.';
+
+        const errorText = status.error || this.tailscaleActionError;
+        if (errorText) message = String(errorText);
+        this.tailscaleMessage.textContent = message;
+
+        const loginUrl = typeof status.loginUrl === 'string' ? status.loginUrl : '';
+        this.tailscaleLoginLink.hidden = !loginUrl;
+        if (loginUrl) this.tailscaleLoginLink.href = loginUrl;
+
+        const canStart = state === 'idle' || state === 'error';
+        this.tailscaleConnect.hidden = !canStart;
+        this.tailscaleConnect.disabled = this.tailscaleBusy;
+        this.tailscaleConnect.textContent = state === 'error' ? 'Retry Tailscale' : 'Link Tailscale';
+        this.tailscaleDisconnect.hidden = state === 'idle' || state === 'error';
+        this.tailscaleDisconnect.disabled = this.tailscaleBusy;
+
+        this.tailscaleExitNode.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = exits.length ? 'No exit node' : 'No exit nodes available';
+        this.tailscaleExitNode.append(placeholder);
+        exits.forEach((exit) => {
+            if (!exit || (!exit.name && !exit.address)) return;
+            const option = document.createElement('option');
+            option.value = exit.address || exit.name;
+            option.textContent = `${exit.name || exit.address}${exit.online === true ? '' : ' (offline)'}`;
+            option.disabled = exit.online !== true;
+            this.tailscaleExitNode.append(option);
+        });
+        this.tailscaleExitNode.value = selectedExit ? (selectedExit.address || selectedExit.name) : '';
+        this.tailscaleExitNode.disabled = state !== 'Running' || this.tailscaleBusy || !exits.some((exit) => exit && exit.online === true);
     }
 
     setupSliders() {
@@ -118,6 +260,10 @@ class QuickSettings {
     }
 
     setupTiles() {
+        this.internetTile?.addEventListener('click', () => {
+            this.setTailscalePanelExpanded(this.tailscalePanel?.hidden === true);
+        });
+
         if (this.fullscreenTile) {
             this.fullscreenTile.addEventListener('click', async () => {
                 try {
@@ -143,6 +289,12 @@ class QuickSettings {
                 this.updateLightModeText(lightModeEnabled);
             });
         }
+    }
+
+    setTailscalePanelExpanded(isExpanded) {
+        if (!this.tailscalePanel || !this.internetTile) return;
+        this.tailscalePanel.hidden = !isExpanded;
+        this.internetTile.setAttribute('aria-expanded', String(isExpanded));
     }
 
     initLightMode() {

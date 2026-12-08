@@ -141,11 +141,11 @@
         <span>WebDesk 2026 (v1.3.0)</span>
       </div>
       <div class="quick-settings-grid">
-        <div class="quick-settings-tile internet-tile">
+        <button type="button" class="quick-settings-tile internet-tile" id="internet-tile" aria-controls="tailscale-panel" aria-expanded="false" aria-label="Internet settings and Tailscale controls">
           <svg class="tile-icon" height="24px" viewBox="0 0 24 24" width="24px" fill="#5f6368"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
           <span class="tile-label">Internet</span>
           <span class="tile-sublabel">Internet (unknown)</span>
-        </div>
+        </button>
         
         <div class="quick-settings-tile focus-tile" id="fullscreen-tile">
           <svg class="tile-icon" height="24px" viewBox="0 0 24 24" width="24px" fill="#5f6368">
@@ -162,6 +162,23 @@
           <span class="tile-sublabel" id="lightmode-status">Off</span>
         </div>
       </div>
+
+      <section class="tailscale-panel" id="tailscale-panel" aria-labelledby="tailscale-title" hidden>
+        <div class="tailscale-heading">
+          <h2 id="tailscale-title">Tailscale</h2>
+          <span class="tailscale-state" id="tailscale-state">Not linked</span>
+        </div>
+        <p class="tailscale-message" id="tailscale-message" aria-live="polite">Link Tailscale and choose an exit node for WebDesk apps that use its network bridge. The connection stays active until WebDesk reloads.</p>
+        <div class="tailscale-actions">
+          <button class="tailscale-button" id="tailscale-connect" type="button">Link Tailscale</button>
+          <a class="tailscale-login-link" id="tailscale-login-link" target="_blank" rel="noopener noreferrer" hidden>Open sign-in page</a>
+          <button class="tailscale-button tailscale-disconnect" id="tailscale-disconnect" type="button" hidden>Disconnect</button>
+        </div>
+        <label class="tailscale-exit-label" for="tailscale-exit-node">Exit node</label>
+        <select id="tailscale-exit-node" aria-describedby="tailscale-message" disabled>
+          <option value="">Choose an exit node</option>
+        </select>
+      </section>
 
       <div class="quick-settings-slider brightness-slider">
         <svg height="20px" viewBox="0 0 24 24" width="20px" fill="#5f6368"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69zM12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6zm0-10c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4z"/></svg>
@@ -193,6 +210,7 @@
       path: 'v4'
     };
   </script>
+  <script src="./core/tailscale.js?v=1"></script>
   <script type="module" src="core/init.js?v=games-ctrl-1"></script>
   <script src="core/selfDestruct.js?v=2"></script>
   <script src="core/controllerSupport.js?v=1"></script>

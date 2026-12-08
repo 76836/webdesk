@@ -5,12 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#38383d" />
   <title>Firefox</title>
-  <link rel="icon" href="https://76836.github.io/firefox-wasm/assets/firefox-icon.png" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff7139'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='38' font-family='sans-serif' font-weight='700' fill='white'%3EF%3C/text%3E%3C/svg%3E" />
   <style>
     /*
-      WebDesk native (Shadow DOM) + standalone.
-      Never use position:fixed to the browser viewport — that covers all of WebDesk.
-      Styles stay inside :host / .wd-native-body; no desktop leakage.
+      Dedicated WebDesk iframe + standalone.
+      The iframe owns this document and its Firefox runtime; unloading it ends the app.
     */
     :host, .wd-native-body, html, body {
       margin: 0 !important;
@@ -47,8 +46,10 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 28px;
+      gap: 14px;
       background: #38383d;
+      padding: 18px;
+      overflow: auto;
     }
     #polish.hide { display: none !important; }
     #polish img {
@@ -56,6 +57,44 @@
       height: 96px;
       display: block;
     }
+    .setup-card {
+      width: min(520px, 100%);
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      border: 1px solid #55565d;
+      border-radius: 12px;
+      background: #292a2f;
+      color: #eee;
+      font: 13px/1.45 system-ui, sans-serif;
+    }
+    .setup-card h2 { margin: 0; font-size: 17px; }
+    .setup-card p { margin: 0; }
+    .setup-card .hint { color: #c1c5ce; }
+    .setup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .setup-row input, .setup-row select {
+      flex: 1 1 230px;
+      min-width: 0;
+      padding: 9px 10px;
+      border: 1px solid #64666f;
+      border-radius: 7px;
+      background: #1c1d21;
+      color: #fff;
+      font: inherit;
+    }
+    .setup-row button {
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 7px;
+      background: #ff7139;
+      color: #171717;
+      font: 600 13px system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .setup-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .setup-row a { color: #9bc7ff; }
+    #ff-coi-status, #ff-network-status, #ff-tailscale-status { color: #d8dbe2; }
+    #ff-route-error { min-height: 1.2em; color: #ffb4a0; }
     .polish-bar {
       width: min(180px, 40vw);
       height: 3px;
@@ -85,9 +124,10 @@
 <body>
 
   <script>
-    /* Native Firefox runs inside the WebDesk document. Upstream scripts must not
-       reload or re-register isolation workers on the desk tab. */
+    /* Firefox runs in a disposable app iframe. Upstream scripts must not reload
+       or re-register isolation workers on the WebDesk tab. */
     (function () {
+      if (window.__webdeskFirefoxNative) return;
       const log = (m) => {
         try { console.warn("[Firefox guard]", m); } catch (_) {}
         try { window.WebDeskLog && window.WebDeskLog.write("warn", "Firefox", m); } catch (_) {}
@@ -108,12 +148,13 @@
           const reg = navigator.serviceWorker.register.bind(navigator.serviceWorker);
           navigator.serviceWorker.register = function (url, opts) {
             const u = String(url || "");
-            if (/webdesk\\/(v4\\/)?enable-threads\\.js/i.test(u)) {
+            if (/webdesk\/(v4\/)?enable-threads\.js/i.test(u)) {
               return reg(url, opts);
             }
             log("blocked serviceWorker.register(" + u + ")");
             return navigator.serviceWorker.getRegistration(opts && opts.scope).then(function (r) {
-              return r || reg(url, opts);
+              if (r) return r;
+              throw new Error("Firefox cannot register a separate service worker in WebDesk.");
             });
           };
         }
@@ -166,8 +207,28 @@
   <canvas id="screen" width="1" height="1" tabindex="0"></canvas>
 
   <div id="polish">
-    <img src="https://76836.github.io/firefox-wasm/assets/firefox-icon.png" alt="" width="96" height="96" />
+    <img crossorigin="anonymous" src="https://76836.github.io/firefox-wasm/assets/firefox-icon.png" alt="" width="96" height="96" />
     <div class="polish-bar"><div id="polish-fill"></div></div>
+    <section class="setup-card" id="ff-setup" aria-label="Firefox setup">
+      <h2>Firefox setup</h2>
+      <p id="ff-coi-status" aria-live="polite">Checking browser isolation…</p>
+      <div class="setup-row">
+        <button id="ff-connect-tailscale" type="button">Link Tailscale</button>
+        <span id="ff-tailscale-status" aria-live="polite">Not linked</span>
+      </div>
+      <a id="ff-tailscale-login-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Finish Tailscale sign-in</a>
+      <div class="setup-row">
+        <label for="ff-exit-node">Internet exit node</label>
+        <select id="ff-exit-node" disabled><option value="">Select an exit node</option></select>
+      </div>
+      <p class="hint">Choose an online Tailscale exit node to browse the internet. Linking is temporary and ends when this WebDesk page closes or reloads.</p>
+      <p class="hint">Offline startup requires a previous online launch with browser isolation enabled and the Firefox files retained in your browser's storage. Closing this window unloads Firefox; reopening starts a fresh instance.</p>
+      <div class="setup-row">
+        <span id="ff-network-status" aria-live="polite">Firefox has no internet route yet.</span>
+        <button id="ff-launch" type="button" disabled>Launch Firefox</button>
+      </div>
+      <p id="ff-route-error" role="status" aria-live="polite"></p>
+    </section>
   </div>
 
   <div id="term" hidden></div>
@@ -175,7 +236,9 @@
   <div id="fabs" hidden></div>
 
   <script>
-    // Polished-only WebDesk native shell. Status → browser/JS console only.
+    // WebDesk native shell. Keep route and engine status visible before launch.
+    (function () {
+    const reopeningEngine = !!window.__webdeskFirefoxEngineLoaded;
     function deskLog(level, ...a) {
       const msg = a.map((x) => (typeof x === "string" ? x : (x && x.message) || String(x))).join(" ");
       try {
@@ -193,6 +256,96 @@
     const log = (...a) => deskLog("log", ...a);
     const warn = (...a) => deskLog("warn", ...a);
     const err = (...a) => deskLog("error", ...a);
+    let launchStarted = false;
+    let canvasTransferred = false;
+    let bootWatchdog = null;
+    let removeTailscaleListener = null;
+
+    function clearBootWatchdog() {
+      if (bootWatchdog !== null) clearTimeout(bootWatchdog);
+      bootWatchdog = null;
+    }
+
+    function dispose() {
+      clearBootWatchdog();
+      try { removeTailscaleListener?.(); } catch (_) {}
+      removeTailscaleListener = null;
+      try { window.WebDeskTailscale?.releaseWisp?.(window); } catch (_) {}
+    }
+    window.addEventListener("pagehide", dispose, { once: true });
+
+    function setSetupText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
+
+    function updateNetworkSetup() {
+      const ts = window.WebDeskTailscale?.status?.() || { state: "unavailable", exits: [] };
+      const launch = document.getElementById("ff-launch");
+      const loginLink = document.getElementById("ff-tailscale-login-link");
+      const connect = document.getElementById("ff-connect-tailscale");
+      const select = document.getElementById("ff-exit-node");
+      if (select) {
+        const exits = ts.exits || [];
+        select.replaceChildren(new Option("Select an exit node", ""));
+        for (const node of exits) {
+          const option = new Option(node.name + (node.online ? "" : " (offline)"), node.address);
+          option.disabled = !node.online;
+          select.add(option);
+        }
+        select.value = ts.selectedExit || "";
+        select.disabled = ts.state !== "Running" || !exits.some((node) => node.online);
+      }
+      setSetupText("ff-coi-status", window.crossOriginIsolated
+        ? "Browser isolation is ready for Firefox WASM."
+        : "Firefox needs WebDesk Settings → System → Enable isolation headers, then reload WebDesk.");
+      setSetupText("ff-tailscale-status", ts.state === "Running"
+        ? "Linked" + (ts.ip ? " · " + ts.ip : "")
+        : (ts.state && ts.state !== "idle" ? "Tailscale: " + ts.state : "Not linked"));
+      if (connect) connect.disabled = ts.state === "loading" || ts.state === "Starting" || ts.state === "Running" || !!ts.loginUrl;
+      if (loginLink) {
+        loginLink.hidden = !ts.loginUrl;
+        if (ts.loginUrl) loginLink.href = ts.loginUrl;
+      }
+      setSetupText("ff-network-status", ts.state === "Running" && ts.selectedExit && ts.selectedExitOnline
+        ? "Firefox is set to use the selected Tailscale exit node."
+        : ts.selectedExit
+          ? "The selected exit node is unavailable; Firefox will start without internet."
+          : "No Tailscale exit node selected; Firefox will start without internet.");
+      if (ts.error) setSetupText("ff-route-error", ts.error);
+      if (launch) launch.disabled = launchStarted || !(window.crossOriginIsolated && !!window.GeckoHost?.isReady?.());
+    }
+
+    function bindNetworkSetup() {
+      const connect = document.getElementById("ff-connect-tailscale");
+      const select = document.getElementById("ff-exit-node");
+      const launch = document.getElementById("ff-launch");
+      connect?.addEventListener("click", async () => {
+        if (!window.WebDeskTailscale?.connect) {
+          setSetupText("ff-route-error", "Tailscale controls did not load.");
+          return;
+        }
+        connect.disabled = true;
+        setSetupText("ff-route-error", "Preparing Tailscale sign-in…");
+        try {
+          await window.WebDeskTailscale.connect();
+          setSetupText("ff-route-error", "Open the sign-in link when it appears.");
+        } catch (e) {
+          setSetupText("ff-route-error", e.message || String(e));
+        } finally {
+          updateNetworkSetup();
+        }
+      });
+      select?.addEventListener("change", async () => {
+        try { await window.WebDeskTailscale.setExitNode(select.value); setSetupText("ff-route-error", ""); }
+        catch (e) { setSetupText("ff-route-error", e.message || String(e)); }
+        updateNetworkSetup();
+      });
+      launch?.addEventListener("click", () => doLaunch());
+      removeTailscaleListener?.();
+      removeTailscaleListener = window.WebDeskTailscale?.onChange?.(updateNetworkSetup) || null;
+      updateNetworkSetup();
+    }
 
     function setProgress(pct) {
       const fill = document.getElementById("polish-fill");
@@ -206,10 +359,19 @@
     }
 
     async function doLaunch() {
+      if (launchStarted) return;
       if (!window.crossOriginIsolated) {
         err("not crossOriginIsolated — enable isolation headers in WebDesk Settings → System");
         return;
       }
+      launchStarted = true;
+      updateNetworkSetup();
+      clearBootWatchdog();
+      bootWatchdog = setTimeout(() => {
+        bootWatchdog = null;
+        setSetupText("ff-route-error", "Firefox is taking unusually long to start. If it stays stuck, close this window and open Firefox again.");
+        warn("Firefox startup is taking unusually long");
+      }, 120000);
       if (window.WebDeskFS) {
         try {
           const r = await window.WebDeskFS.syncToOpfs((m) => log("WebDeskFS", m));
@@ -219,8 +381,25 @@
         }
       }
       setProgress(0.55);
-      const ok = await window.GeckoHost.launch({ gpu: true, jit: false });
-      if (!ok) err("launch refused");
+      const relay = window.WebDeskTailscale?.wispUrl || "";
+      try {
+        if (!relay || !window.WebDeskTailscale?.installWisp) throw new Error("Tailscale networking did not load.");
+        window.NetStack?.setWisp?.(relay);
+        window.WebDeskTailscale.installWisp(window);
+        const ok = await window.GeckoHost.launch({ gpu: true, jit: false, wisp: relay });
+        if (!ok) {
+          clearBootWatchdog();
+          launchStarted = false;
+          setSetupText("ff-route-error", "Firefox could not start. Check the browser console for details.");
+          err("launch refused");
+        }
+      } catch (e) {
+        clearBootWatchdog();
+        launchStarted = false;
+        setSetupText("ff-route-error", e.message || String(e));
+        err("launch failed", e);
+      }
+      updateNetworkSetup();
     }
 
     function bindHost() {
@@ -237,16 +416,22 @@
       H.on(H.EV.ready, () => {
         log("ready");
         setProgress(0.85);
-        doLaunch();
+        updateNetworkSetup();
       });
       H.on(H.EV.booted, () => {
         log("up");
+        clearBootWatchdog();
+        canvasTransferred = true;
+        launchStarted = true;
         setProgress(1);
         hidePolish();
         H.sizeCanvas();
       });
       H.on(H.EV.error, (e) => {
-        err((e.detail && e.detail.message) || "error");
+        clearBootWatchdog();
+        launchStarted = false;
+        setSetupText("ff-route-error", (e.detail && e.detail.message) || "Firefox could not start.");
+        updateNetworkSetup();
       });
       window.GeckoHost?.on?.(window.GeckoHost.EV?.booted || "gecko:booted", () => {
         window.WebDeskFS?.injectIntoModuleFs?.((m) => log("WebDeskFS", m)).then((r) =>
@@ -266,8 +451,10 @@
         const host = root && root.host;
         const w = Math.max(1, ((host && host.clientWidth) || window.innerWidth) | 0);
         const h = Math.max(1, ((host && host.clientHeight) || window.innerHeight) | 0);
-        if (canvas.width !== w) canvas.width = w;
-        if (canvas.height !== h) canvas.height = h;
+        if (!canvasTransferred) {
+          if (canvas.width !== w) canvas.width = w;
+          if (canvas.height !== h) canvas.height = h;
+        }
         canvas.style.width = w + "px";
         canvas.style.height = h + "px";
         return { w, h };
@@ -281,13 +468,17 @@
     }
 
     function start() {
+      if (reopeningEngine) {
+        setSetupText("ff-route-error", "Firefox is already active in this app window. Close and reopen the window to start a fresh instance.");
+        return;
+      }
       if (!window.GeckoHost) {
         err("GeckoHost not loaded — check WDNative script fetch / network");
         return;
       }
       log("crossOriginIsolated=" + !!window.crossOriginIsolated);
       if (!window.crossOriginIsolated) {
-        err("SharedArrayBuffer unavailable. Settings → System → enable isolation headers (do not rely on Firefox to reload the desk).");
+        err("SharedArrayBuffer unavailable. Settings → System → enable isolation headers, then close and reopen Firefox.");
       }
 
       // GeckoHost.launch() mutates location via history.replaceState — neutralize permanently
@@ -307,29 +498,33 @@
       }
 
       window.NetStack?.boot?.();
+      bindNetworkSetup();
       window.GeckoHost.init();
       patchCanvasToHost();
       bindHost();
       setProgress(0.08);
-      log("WebDesk native Firefox (polished) — desk reload guards on");
+      log("WebDesk Firefox frame (polished) — app runtime isolated from the desk");
     }
 
-    window.WebDeskFirefox = { setProgress, doLaunch, log };
+    window.WebDeskFirefox = { start, setProgress, doLaunch, updateNetworkSetup, dispose, log };
+    })();
   </script>
 
   <!-- WebDesk owns COI; firefox-wasm coi-serviceworker must not run natively (it reloads the desk) -->
-  <script src="https://76836.github.io/firefox-wasm/gecko-host.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/webdesk-fs.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/usernet/socket.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/usernet/tcpip.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/usernet/derp.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/usernet/wireguard.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/usernet/control.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/usernet/index.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/version.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/stack.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/wisp-local.js?v=wdn4"></script>
-  <script src="https://76836.github.io/firefox-wasm/net/tailscale.js?v=wdn4"></script>
+  <script crossorigin="anonymous" src="https://76836.github.io/firefox-wasm/gecko-host.js?v=wdn4"></script>
+  <script crossorigin="anonymous" src="https://76836.github.io/firefox-wasm/webdesk-fs.js?v=wdn4"></script>
+  <script>
+    // WebDesk's parent owns the persistent Tailscale worker. Firefox borrows
+    // its API and installs only a per-frame WebSocket bridge for Wisp traffic.
+    try {
+      if (window.parent !== window && window.parent.WebDeskTailscale) {
+        window.WebDeskTailscale = window.parent.WebDeskTailscale;
+      }
+    } catch (_) {}
+  </script>
+  <script src="../core/tailscale.js?v=1"></script>
+  <script crossorigin="anonymous" src="https://76836.github.io/firefox-wasm/version.js?v=wdn4"></script>
+  <script crossorigin="anonymous" src="https://76836.github.io/firefox-wasm/net/stack.js?v=wdn4"></script>
   <script>
     window.__ffEngineOk = (function () {
       try {
@@ -337,6 +532,39 @@
         Function("async function x(){ await 0 }");
         return true;
       } catch (e) { return false; }
+    })();
+  </script>
+  <script>
+    // The upstream bundle fetches these sibling files relative to the document.
+    // In WebDesk they must instead come from the Firefox-WASM package origin.
+    (function installFirefoxAssetBridge() {
+      if (window.__webdeskFirefoxAssetBridgeInstalled) return;
+      window.__webdeskFirefoxAssetBridgeInstalled = true;
+      const assets = new Set(["chrome-assets.json", "chrome-assets.tar.zst", "gecko.wasm.zst"]);
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          const request = input instanceof Request ? input : null;
+          const url = new URL(request ? request.url : String(input), location.href);
+          const name = url.pathname.split("/").pop();
+          const method = String(init?.method || request?.method || "GET").toUpperCase();
+          if (url.origin === location.origin && assets.has(name) && method === "GET" &&
+              url.pathname === new URL(name, location.href).pathname) {
+            const target = new URL(name, "https://76836.github.io/firefox-wasm/");
+            target.search = url.search;
+            const options = Object.assign({}, request ? {
+              method: request.method,
+              headers: request.headers,
+              cache: request.cache,
+              redirect: request.redirect,
+              referrerPolicy: request.referrerPolicy,
+              signal: request.signal
+            } : {}, init || {}, { mode: "cors", credentials: "omit" });
+            return nativeFetch(target.href, options);
+          }
+        } catch (_) {}
+        return nativeFetch(input, init);
+      };
     })();
   </script>
   <script type="module">
@@ -361,7 +589,10 @@
     };
     if (!window.__ffEngineOk) {
       showOld("This browser is too old for Firefox WASM. Use Chrome/Edge 80+.");
+    } else if (window.__webdeskFirefoxEngineLoaded) {
+      showOld("Firefox is already active in this app window. Close and reopen the window to start a fresh instance.");
     } else {
+      window.__webdeskFirefoxEngineLoaded = true;
       import("https://76836.github.io/firefox-wasm/assets/index-D39giZCc.js?v=30").catch((e) => {
         showOld("Failed to load Firefox engine: " + (e && e.message ? e.message : e));
       });
@@ -369,9 +600,9 @@
   </script>
   <script>
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", start);
+      document.addEventListener("DOMContentLoaded", window.WebDeskFirefox.start);
     } else {
-      start();
+      window.WebDeskFirefox.start();
     }
   </script>
 </body>

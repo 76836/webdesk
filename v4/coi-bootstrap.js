@@ -288,6 +288,63 @@
     } catch (_) {}
   }
 
+  // A server may already send isolation headers, in which case the normal
+  // registration pipeline below is skipped. Still install V4's cache worker
+  // and warm the public desktop/Firefox startup files for later offline use.
+  async function prepareOfflineShell() {
+    if (!navigator.serviceWorker) return;
+    try {
+      const reg = await navigator.serviceWorker.register(ROOT_SW, { scope: ROOT_SCOPE, updateViaCache: "none" });
+      if (reg.installing) await workerState(reg.installing);
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        await workerState(reg.waiting);
+      }
+      const ready = await navigator.serviceWorker.ready;
+      const active = ready.active || reg.active;
+      if (active && navigator.serviceWorker.controller !== active) {
+        await new Promise((resolve) => {
+          const finish = () => {
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener("controllerchange", changed);
+            resolve();
+          };
+          const changed = () => finish();
+          const timer = setTimeout(finish, 8000);
+          navigator.serviceWorker.addEventListener("controllerchange", changed);
+        });
+      }
+      const worker = navigator.serviceWorker.controller;
+      if (!worker || worker.scriptURL !== ROOT_SW || typeof MessageChannel !== "function") {
+        warn("offline cache worker did not take control");
+        return;
+      }
+      const result = await new Promise((resolve, reject) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => {
+          channel.port1.close();
+          reject(new Error("offline cache warm-up timed out"));
+        }, 120000);
+        channel.port1.onmessage = (event) => {
+          clearTimeout(timer);
+          channel.port1.close();
+          resolve(event.data);
+        };
+        try {
+          worker.postMessage({ type: "PRIME_OFFLINE_SHELL" }, [channel.port2]);
+        } catch (error) {
+          clearTimeout(timer);
+          channel.port1.close();
+          reject(error);
+        }
+      });
+      if (result?.error) throw new Error(result.error);
+      log("offline startup cache warm-up", result);
+    } catch (e) {
+      warn("offline startup cache warm-up unavailable", e);
+    }
+  }
+
   // -------- boot --------
   try {
     const last = sessionStorage.getItem("WebDesk_last_nav");
@@ -316,6 +373,7 @@
     sessionStorage.removeItem(FAIL_KEY);
     cleanUrlQuietly();
     log("crossOriginIsolated OK");
+    prepareOfflineShell();
     return;
   }
 
