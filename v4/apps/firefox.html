@@ -57,44 +57,13 @@
       height: 96px;
       display: block;
     }
-    .setup-card {
-      width: min(520px, 100%);
-      display: grid;
-      gap: 10px;
-      padding: 16px;
-      border: 1px solid #55565d;
-      border-radius: 12px;
-      background: #292a2f;
-      color: #eee;
+    #ff-startup-message {
+      max-width: min(520px, 100%);
+      margin: 0;
+      color: #ffb4a0;
+      text-align: center;
       font: 13px/1.45 system-ui, sans-serif;
     }
-    .setup-card h2 { margin: 0; font-size: 17px; }
-    .setup-card p { margin: 0; }
-    .setup-card .hint { color: #c1c5ce; }
-    .setup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .setup-row input, .setup-row select {
-      flex: 1 1 230px;
-      min-width: 0;
-      padding: 9px 10px;
-      border: 1px solid #64666f;
-      border-radius: 7px;
-      background: #1c1d21;
-      color: #fff;
-      font: inherit;
-    }
-    .setup-row button {
-      padding: 9px 12px;
-      border: 0;
-      border-radius: 7px;
-      background: #ff7139;
-      color: #171717;
-      font: 600 13px system-ui, sans-serif;
-      cursor: pointer;
-    }
-    .setup-row button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .setup-row a { color: #9bc7ff; }
-    #ff-coi-status, #ff-network-status, #ff-tailscale-status { color: #d8dbe2; }
-    #ff-route-error { min-height: 1.2em; color: #ffb4a0; }
     .polish-bar {
       width: min(180px, 40vw);
       height: 3px;
@@ -209,26 +178,7 @@
   <div id="polish">
     <img crossorigin="anonymous" src="https://76836.github.io/firefox-wasm/assets/firefox-icon.png" alt="" width="96" height="96" />
     <div class="polish-bar"><div id="polish-fill"></div></div>
-    <section class="setup-card" id="ff-setup" aria-label="Firefox setup">
-      <h2>Firefox setup</h2>
-      <p id="ff-coi-status" aria-live="polite">Checking browser isolation…</p>
-      <div class="setup-row">
-        <button id="ff-connect-tailscale" type="button">Link Tailscale</button>
-        <span id="ff-tailscale-status" aria-live="polite">Not linked</span>
-      </div>
-      <a id="ff-tailscale-login-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Finish Tailscale sign-in</a>
-      <div class="setup-row">
-        <label for="ff-exit-node">Internet exit node</label>
-        <select id="ff-exit-node" disabled><option value="">Select an exit node</option></select>
-      </div>
-      <p class="hint">Choose an online Tailscale exit node to browse the internet. Linking is temporary and ends when this WebDesk page closes or reloads.</p>
-      <p class="hint">Offline startup requires a previous online launch with browser isolation enabled and the Firefox files retained in your browser's storage. Closing this window unloads Firefox; reopening starts a fresh instance.</p>
-      <div class="setup-row">
-        <span id="ff-network-status" aria-live="polite">Firefox has no internet route yet.</span>
-        <button id="ff-launch" type="button" disabled>Launch Firefox</button>
-      </div>
-      <p id="ff-route-error" role="status" aria-live="polite"></p>
-    </section>
+    <p id="ff-startup-message" role="status" aria-live="polite" hidden></p>
   </div>
 
   <div id="term" hidden></div>
@@ -239,19 +189,44 @@
     // WebDesk native shell. Keep route and engine status visible before launch.
     (function () {
     const reopeningEngine = !!window.__webdeskFirefoxEngineLoaded;
-    function deskLog(level, ...a) {
-      const msg = a.map((x) => (typeof x === "string" ? x : (x && x.message) || String(x))).join(" ");
+    const nativeConsole = {};
+    const diagnosticConsoleLevels = ["debug", "log", "info", "warn", "error"];
+    for (const level of diagnosticConsoleLevels) {
+      try { nativeConsole[level] = console[level].bind(console); } catch (_) {}
+    }
+    function formatLogValue(value) {
+      if (typeof value === "string") return value;
+      if (value instanceof Error) return value.stack || value.message || String(value);
+      try { return JSON.stringify(value); } catch (_) { return String(value); }
+    }
+    function forwardLog(level, src, msg) {
       try {
-        const bus = window.WebDeskLog || (window.parent && window.parent !== window && window.parent.WebDeskLog);
-        bus?.write(level, "Firefox", msg);
+        if (window.WebDeskLog?.write) {
+          window.WebDeskLog.write(level, src, msg);
+          return;
+        }
       } catch (_) {}
       try {
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "WebDeskLog", level: level, src: "Firefox", msg: msg }, "*");
+          window.parent.postMessage({ type: "WebDeskLog", level, src, msg }, "*");
         }
       } catch (_) {}
-      const fn = level === "error" ? console.error : level === "warn" ? console.warn : console.log;
-      fn.call(console, "[Firefox]", ...a);
+    }
+    for (const level of diagnosticConsoleLevels) {
+      const original = nativeConsole[level];
+      if (!original) continue;
+      try {
+        console[level] = (...args) => {
+          original(...args);
+          forwardLog(level, "Firefox engine console", args.map(formatLogValue).join(" "));
+        };
+      } catch (_) {}
+    }
+    function deskLog(level, ...a) {
+      const msg = a.map(formatLogValue).join(" ");
+      forwardLog(level, "Firefox", msg);
+      const fn = nativeConsole[level] || nativeConsole.log;
+      try { fn?.("[Firefox]", ...a); } catch (_) {}
     }
     const log = (...a) => deskLog("log", ...a);
     const warn = (...a) => deskLog("warn", ...a);
@@ -259,92 +234,117 @@
     let launchStarted = false;
     let canvasTransferred = false;
     let bootWatchdog = null;
-    let removeTailscaleListener = null;
+    let diagnosticInterval = null;
+    let longTaskObserver = null;
+    let errorListener = null;
+    let rejectionListener = null;
+    let runtimePhase = "loading";
+    let disposed = false;
+
+    function setRuntimePhase(next, detail = "") {
+      if (runtimePhase === next && !detail) return;
+      const previous = runtimePhase;
+      runtimePhase = next;
+      log("lifecycle", previous + " → " + next, detail);
+    }
 
     function clearBootWatchdog() {
       if (bootWatchdog !== null) clearTimeout(bootWatchdog);
       bootWatchdog = null;
     }
 
+    function stopDiagnostics() {
+      if (diagnosticInterval !== null) clearInterval(diagnosticInterval);
+      diagnosticInterval = null;
+      try { longTaskObserver?.disconnect(); } catch (_) {}
+      longTaskObserver = null;
+      if (errorListener) window.removeEventListener("error", errorListener);
+      if (rejectionListener) window.removeEventListener("unhandledrejection", rejectionListener);
+      errorListener = null;
+      rejectionListener = null;
+    }
+
     function dispose() {
+      disposed = true;
+      setRuntimePhase("disposed");
       clearBootWatchdog();
-      try { removeTailscaleListener?.(); } catch (_) {}
-      removeTailscaleListener = null;
+      stopDiagnostics();
       try { window.WebDeskTailscale?.releaseWisp?.(window); } catch (_) {}
     }
     window.addEventListener("pagehide", dispose, { once: true });
 
-    function setSetupText(id, text) {
-      const el = document.getElementById(id);
-      if (el) el.textContent = text;
+    function setStartupMessage(message) {
+      const el = document.getElementById("ff-startup-message");
+      if (!el) return;
+      el.hidden = !message;
+      el.textContent = message || "";
     }
 
-    function updateNetworkSetup() {
-      const ts = window.WebDeskTailscale?.status?.() || { state: "unavailable", exits: [] };
-      const launch = document.getElementById("ff-launch");
-      const loginLink = document.getElementById("ff-tailscale-login-link");
-      const connect = document.getElementById("ff-connect-tailscale");
-      const select = document.getElementById("ff-exit-node");
-      if (select) {
-        const exits = ts.exits || [];
-        select.replaceChildren(new Option("Select an exit node", ""));
-        for (const node of exits) {
-          const option = new Option(node.name + (node.online ? "" : " (offline)"), node.address);
-          option.disabled = !node.online;
-          select.add(option);
+    function startDiagnostics() {
+      if (diagnosticInterval !== null) return;
+      let lastTick = performance.now();
+      diagnosticInterval = setInterval(() => {
+        const now = performance.now();
+        const delay = now - lastTick - 1000;
+        lastTick = now;
+        if (delay > 1250) {
+          warn("main-thread stall recovered", { delayMs: Math.round(delay), phase: runtimePhase, visibility: document.visibilityState });
         }
-        select.value = ts.selectedExit || "";
-        select.disabled = ts.state !== "Running" || !exits.some((node) => node.online);
-      }
-      setSetupText("ff-coi-status", window.crossOriginIsolated
-        ? "Browser isolation is ready for Firefox WASM."
-        : "Firefox needs WebDesk Settings → System → Enable isolation headers, then reload WebDesk.");
-      setSetupText("ff-tailscale-status", ts.state === "Running"
-        ? "Linked" + (ts.ip ? " · " + ts.ip : "")
-        : (ts.state && ts.state !== "idle" ? "Tailscale: " + ts.state : "Not linked"));
-      if (connect) connect.disabled = ts.state === "loading" || ts.state === "Starting" || ts.state === "Running" || !!ts.loginUrl;
-      if (loginLink) {
-        loginLink.hidden = !ts.loginUrl;
-        if (ts.loginUrl) loginLink.href = ts.loginUrl;
-      }
-      setSetupText("ff-network-status", ts.state === "Running" && ts.selectedExit && ts.selectedExitOnline
-        ? "Firefox is set to use the selected Tailscale exit node."
-        : ts.selectedExit
-          ? "The selected exit node is unavailable; Firefox will start without internet."
-          : "No Tailscale exit node selected; Firefox will start without internet.");
-      if (ts.error) setSetupText("ff-route-error", ts.error);
-      if (launch) launch.disabled = launchStarted || !(window.crossOriginIsolated && !!window.GeckoHost?.isReady?.());
-    }
+      }, 1000);
 
-    function bindNetworkSetup() {
-      const connect = document.getElementById("ff-connect-tailscale");
-      const select = document.getElementById("ff-exit-node");
-      const launch = document.getElementById("ff-launch");
-      connect?.addEventListener("click", async () => {
-        if (!window.WebDeskTailscale?.connect) {
-          setSetupText("ff-route-error", "Tailscale controls did not load.");
+      errorListener = (event) => {
+        if (event.target && event.target !== window) {
+          const target = event.target.src || event.target.href || event.target.tagName || "resource";
+          warn("resource load error", target);
           return;
         }
-        connect.disabled = true;
-        setSetupText("ff-route-error", "Preparing Tailscale sign-in…");
-        try {
-          await window.WebDeskTailscale.connect();
-          setSetupText("ff-route-error", "Open the sign-in link when it appears.");
-        } catch (e) {
-          setSetupText("ff-route-error", e.message || String(e));
-        } finally {
-          updateNetworkSetup();
+        const detail = {
+          message: event.message || "uncaught error",
+          source: event.filename || "",
+          line: event.lineno || 0,
+          column: event.colno || 0,
+          stack: event.error?.stack || ""
+        };
+        err("uncaught Firefox error", detail);
+      };
+      rejectionListener = (event) => {
+        const reason = event.reason;
+        err("unhandled Firefox promise rejection", reason instanceof Error
+          ? { message: reason.message, stack: reason.stack || "" }
+          : formatLogValue(reason));
+      };
+      window.addEventListener("error", errorListener);
+      window.addEventListener("unhandledrejection", rejectionListener);
+
+      try {
+        const Observer = window.PerformanceObserver;
+        if (Observer && Observer.supportedEntryTypes?.includes("longtask")) {
+          longTaskObserver = new Observer((list) => {
+            for (const entry of list.getEntries()) {
+              if (entry.duration < 250) continue;
+              const attribution = Array.from(entry.attribution || []).map((item) => ({
+                name: item.name,
+                containerType: item.containerType,
+                containerName: item.containerName
+              }));
+              warn("long main-thread task", {
+                durationMs: Math.round(entry.duration),
+                startTimeMs: Math.round(entry.startTime),
+                phase: runtimePhase,
+                attribution
+              });
+            }
+          });
+          longTaskObserver.observe({ type: "longtask", buffered: true });
         }
+      } catch (error) {
+        warn("long-task observer unavailable", error);
+      }
+      log("diagnostics active", {
+        longTaskObserver: !!longTaskObserver,
+        hardwareConcurrency: navigator.hardwareConcurrency || null,
+        deviceMemory: navigator.deviceMemory || null
       });
-      select?.addEventListener("change", async () => {
-        try { await window.WebDeskTailscale.setExitNode(select.value); setSetupText("ff-route-error", ""); }
-        catch (e) { setSetupText("ff-route-error", e.message || String(e)); }
-        updateNetworkSetup();
-      });
-      launch?.addEventListener("click", () => doLaunch());
-      removeTailscaleListener?.();
-      removeTailscaleListener = window.WebDeskTailscale?.onChange?.(updateNetworkSetup) || null;
-      updateNetworkSetup();
     }
 
     function setProgress(pct) {
@@ -359,67 +359,110 @@
     }
 
     async function doLaunch() {
-      if (launchStarted) return;
+      if (launchStarted || disposed) return false;
       if (!window.crossOriginIsolated) {
-        err("not crossOriginIsolated — enable isolation headers in WebDesk Settings → System");
-        return;
+        const message = "Firefox needs browser isolation. Enable isolation headers in WebDesk Settings → System, then reload WebDesk.";
+        setStartupMessage(message);
+        setRuntimePhase("error", "browser isolation unavailable");
+        err(message, { crossOriginIsolated: !!window.crossOriginIsolated, secureContext: !!window.isSecureContext });
+        return false;
       }
+      const host = window.GeckoHost;
+      if (!host || (typeof host.isReady === "function" && !host.isReady())) {
+        log("launch deferred until GeckoHost is ready", { hasHost: !!host, hostReady: !!host?.isReady?.() });
+        return false;
+      }
+
       launchStarted = true;
-      updateNetworkSetup();
+      setRuntimePhase("launching");
       clearBootWatchdog();
       bootWatchdog = setTimeout(() => {
         bootWatchdog = null;
-        setSetupText("ff-route-error", "Firefox is taking unusually long to start. If it stays stuck, close this window and open Firefox again.");
-        warn("Firefox startup is taking unusually long");
+        setRuntimePhase("stalled", "120-second startup watchdog");
+        setStartupMessage("Firefox is taking unusually long to start. The startup diagnostics were saved to WebDesk's JS Console.");
+        err("startup watchdog fired", {
+          timeoutMs: 120000,
+          phase: runtimePhase,
+          hostReady: !!host?.isReady?.(),
+          crossOriginIsolated: !!window.crossOriginIsolated,
+          online: !!navigator.onLine,
+          visibility: document.visibilityState
+        });
       }, 120000);
+
+      const ts = window.WebDeskTailscale?.status?.() || { state: "unavailable" };
+      const routeReady = ts.state === "Running" && !!ts.selectedExit && ts.selectedExitOnline === true;
+      log("automatic launch requested", {
+        online: !!navigator.onLine,
+        route: routeReady ? "Tailscale exit node" : "offline/no selected Tailscale exit node",
+        tailscaleState: ts.state || "unavailable",
+        selectedExit: ts.selectedExit || ""
+      });
+
       if (window.WebDeskFS) {
         try {
           const r = await window.WebDeskFS.syncToOpfs((m) => log("WebDeskFS", m));
-          log("pre-launch FS", r);
+          log("pre-launch filesystem sync complete", r);
         } catch (e) {
-          warn("FS pre-launch", e);
+          warn("pre-launch filesystem sync failed; continuing", e);
         }
       }
+      if (disposed) return false;
       setProgress(0.55);
       const relay = window.WebDeskTailscale?.wispUrl || "";
+      if (relay && window.WebDeskTailscale?.installWisp) {
+        try {
+          window.NetStack?.setWisp?.(relay);
+          window.WebDeskTailscale.installWisp(window);
+          log("per-frame Wisp bridge installed", { routeReady });
+        } catch (e) {
+          warn("Tailscale bridge setup failed; starting Firefox without a network route", e);
+        }
+      } else {
+        warn("Tailscale bridge unavailable; starting Firefox offline");
+      }
+
       try {
-        if (!relay || !window.WebDeskTailscale?.installWisp) throw new Error("Tailscale networking did not load.");
-        window.NetStack?.setWisp?.(relay);
-        window.WebDeskTailscale.installWisp(window);
-        const ok = await window.GeckoHost.launch({ gpu: true, jit: false, wisp: relay });
+        const ok = await host.launch({ gpu: true, jit: false, wisp: relay || undefined });
         if (!ok) {
           clearBootWatchdog();
           launchStarted = false;
-          setSetupText("ff-route-error", "Firefox could not start. Check the browser console for details.");
-          err("launch refused");
+          setRuntimePhase("error", "GeckoHost.launch returned false");
+          setStartupMessage("Firefox could not start. Check the detailed diagnostics in WebDesk's JS Console.");
+          err("GeckoHost.launch returned false", { phase: runtimePhase, hostReady: !!host.isReady?.() });
+          return false;
         }
+        setRuntimePhase("launch-requested");
+        return true;
       } catch (e) {
         clearBootWatchdog();
         launchStarted = false;
-        setSetupText("ff-route-error", e.message || String(e));
-        err("launch failed", e);
+        setRuntimePhase("error", "GeckoHost.launch rejected");
+        setStartupMessage("Firefox could not start. Check the detailed diagnostics in WebDesk's JS Console.");
+        err("GeckoHost.launch rejected", e);
+        return false;
       }
-      updateNetworkSetup();
     }
 
     function bindHost() {
       const H = window.GeckoHost;
       if (!H) {
+        setStartupMessage("Firefox could not load its engine host. Check the detailed diagnostics in WebDesk's JS Console.");
         err("GeckoHost missing");
         return;
       }
       H.on(H.EV.progress, (e) => {
         const p = e.detail || {};
-        if (p.message) log(p.message);
+        if (p.message) log("engine progress", p.message);
         if (p.percent != null) setProgress(p.percent);
       });
       H.on(H.EV.ready, () => {
-        log("ready");
+        setRuntimePhase("engine-ready");
         setProgress(0.85);
-        updateNetworkSetup();
+        void doLaunch();
       });
       H.on(H.EV.booted, () => {
-        log("up");
+        setRuntimePhase("running");
         clearBootWatchdog();
         canvasTransferred = true;
         launchStarted = true;
@@ -430,13 +473,14 @@
       H.on(H.EV.error, (e) => {
         clearBootWatchdog();
         launchStarted = false;
-        setSetupText("ff-route-error", (e.detail && e.detail.message) || "Firefox could not start.");
-        updateNetworkSetup();
+        setRuntimePhase("error", "GeckoHost emitted an error");
+        setStartupMessage((e.detail && e.detail.message) || "Firefox could not start. Check the detailed diagnostics in WebDesk's JS Console.");
+        err("GeckoHost error event", e.detail || e);
       });
       window.GeckoHost?.on?.(window.GeckoHost.EV?.booted || "gecko:booted", () => {
-        window.WebDeskFS?.injectIntoModuleFs?.((m) => log("WebDeskFS", m)).then((r) =>
-          log("post-boot FS", r)
-        );
+        window.WebDeskFS?.injectIntoModuleFs?.((m) => log("WebDeskFS", m)).then((r) => {
+          log("post-boot filesystem sync complete", r);
+        }).catch((e) => warn("post-boot filesystem sync failed", e));
       });
     }
 
@@ -469,16 +513,31 @@
 
     function start() {
       if (reopeningEngine) {
-        setSetupText("ff-route-error", "Firefox is already active in this app window. Close and reopen the window to start a fresh instance.");
+        setStartupMessage("Firefox is already active in this app window. Close and reopen the window to start a fresh instance.");
+        warn("refusing to reuse an already-loaded Firefox engine");
         return;
       }
       if (!window.GeckoHost) {
+        setStartupMessage("Firefox could not load its engine host. Check the detailed diagnostics in WebDesk's JS Console.");
         err("GeckoHost not loaded — check WDNative script fetch / network");
         return;
       }
-      log("crossOriginIsolated=" + !!window.crossOriginIsolated);
+      startDiagnostics();
+      log("runtime environment", {
+        crossOriginIsolated: !!window.crossOriginIsolated,
+        secureContext: !!window.isSecureContext,
+        online: !!navigator.onLine,
+        visibility: document.visibilityState,
+        hardwareConcurrency: navigator.hardwareConcurrency || null,
+        deviceMemory: navigator.deviceMemory || null,
+        viewport: { width: window.innerWidth, height: window.innerHeight }
+      });
       if (!window.crossOriginIsolated) {
-        err("SharedArrayBuffer unavailable. Settings → System → enable isolation headers, then close and reopen Firefox.");
+        const message = "Firefox needs browser isolation. Enable isolation headers in WebDesk Settings → System, then reload WebDesk.";
+        setStartupMessage(message);
+        setRuntimePhase("error", "SharedArrayBuffer unavailable");
+        err(message);
+        return;
       }
 
       // GeckoHost.launch() mutates location via history.replaceState — neutralize permanently
@@ -497,16 +556,28 @@
         warn("launch wrap failed", e);
       }
 
-      window.NetStack?.boot?.();
-      bindNetworkSetup();
-      window.GeckoHost.init();
       patchCanvasToHost();
       bindHost();
       setProgress(0.08);
-      log("WebDesk Firefox frame (polished) — app runtime isolated from the desk");
+      setRuntimePhase("engine-initializing");
+      try {
+        window.NetStack?.boot?.();
+        window.GeckoHost.init();
+      } catch (e) {
+        setRuntimePhase("error", "GeckoHost.init threw");
+        setStartupMessage("Firefox could not initialize. Check the detailed diagnostics in WebDesk's JS Console.");
+        err("GeckoHost.init failed", e);
+        return;
+      }
+      if (typeof window.GeckoHost.isReady === "function" && window.GeckoHost.isReady()) {
+        setRuntimePhase("engine-ready", "already ready after initialization");
+        setProgress(0.85);
+        void doLaunch();
+      }
+      log("WebDesk Firefox frame initialized; launching automatically when the engine is ready");
     }
 
-    window.WebDeskFirefox = { start, setProgress, doLaunch, updateNetworkSetup, dispose, log };
+    window.WebDeskFirefox = { start, setProgress, doLaunch, dispose, log };
     })();
   </script>
 
