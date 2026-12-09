@@ -233,6 +233,7 @@
     const err = (...a) => deskLog("error", ...a);
     let launchStarted = false;
     let canvasTransferred = false;
+    let canvasResizeWarningLogged = false;
     let bootWatchdog = null;
     let diagnosticInterval = null;
     let longTaskObserver = null;
@@ -288,7 +289,12 @@
         const delay = now - lastTick - 1000;
         lastTick = now;
         if (delay > 1250) {
-          warn("main-thread stall recovered", { delayMs: Math.round(delay), phase: runtimePhase, visibility: document.visibilityState });
+          const detail = { delayMs: Math.round(delay), phase: runtimePhase, visibility: document.visibilityState };
+          if (document.visibilityState === "visible") {
+            warn("main-thread stall recovered", detail);
+          } else {
+            log("background timer delay (hidden; browser throttling may be expected)", detail);
+          }
         }
       }, 1000);
 
@@ -423,7 +429,8 @@
       }
 
       try {
-        const ok = await host.launch({ gpu: true, jit: false, wisp: relay || undefined });
+        // The GPU/direct-WebRender path emitted shader and framebuffer failures in the field log.
+        const ok = await host.launch({ gpu: false, jit: false, wisp: relay || undefined });
         if (!ok) {
           clearBootWatchdog();
           launchStarted = false;
@@ -484,28 +491,94 @@
       });
     }
 
+    function guardTransferredCanvasResizes(canvas) {
+      if (!canvas || canvas.__wdResizeGuardInstalled) return;
+      let prototype = Object.getPrototypeOf(canvas);
+      for (const dimension of ["width", "height"]) {
+        let owner = prototype;
+        let descriptor = null;
+        while (owner && !descriptor) {
+          descriptor = Object.getOwnPropertyDescriptor(owner, dimension);
+          if (descriptor) break;
+          owner = Object.getPrototypeOf(owner);
+        }
+        if (!descriptor?.get || !descriptor?.set) {
+          warn("could not locate native canvas dimension accessor", dimension);
+          continue;
+        }
+        const guardedDescriptor = {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get() { return descriptor.get.call(this); },
+          set(value) {
+            if (this === canvas && (canvasTransferred || canvas.controlTransferredOffscreen)) {
+              canvasTransferred = true;
+              if (!canvasResizeWarningLogged) {
+                canvasResizeWarningLogged = true;
+                warn("ignored upstream canvas resize after OffscreenCanvas transfer", { dimension, requested: value });
+              }
+              return;
+            }
+            descriptor.set.call(this, value);
+          }
+        };
+        try {
+          Object.defineProperty(canvas, dimension, guardedDescriptor);
+        } catch (e) {
+          try {
+            Object.defineProperty(owner, dimension, guardedDescriptor);
+          } catch (fallbackError) {
+            warn("could not guard canvas " + dimension + " after transfer", fallbackError || e);
+          }
+        }
+      }
+
+      const nativeTransfer = canvas.transferControlToOffscreen;
+      if (typeof nativeTransfer === "function") {
+        try {
+          Object.defineProperty(canvas, "transferControlToOffscreen", {
+            configurable: true,
+            writable: true,
+            value: function (...args) {
+              const offscreen = nativeTransfer.apply(this, args);
+              if (this === canvas) {
+                canvasTransferred = true;
+                log("screen canvas transferred; post-transfer dimension writes are guarded");
+              }
+              return offscreen;
+            }
+          });
+        } catch (e) {
+          warn("could not observe screen canvas transfer", e);
+        }
+      }
+      canvas.__wdResizeGuardInstalled = true;
+    }
+
     function patchCanvasToHost() {
       const H = window.GeckoHost;
-      if (!H || H.__wdHostSized) return;
+      if (!H) return;
+      const canvas = document.getElementById("screen");
+      guardTransferredCanvasResizes(canvas);
+      if (H.__wdHostSized) return;
       H.__wdHostSized = true;
       H.sizeCanvas = function () {
-        const canvas = document.getElementById("screen");
-        if (!canvas) return { w: 1, h: 1 };
-        const root = canvas.getRootNode && canvas.getRootNode();
+        const screen = document.getElementById("screen");
+        if (!screen) return { w: 1, h: 1 };
+        const root = screen.getRootNode && screen.getRootNode();
         const host = root && root.host;
         const w = Math.max(1, ((host && host.clientWidth) || window.innerWidth) | 0);
         const h = Math.max(1, ((host && host.clientHeight) || window.innerHeight) | 0);
         if (!canvasTransferred) {
-          if (canvas.width !== w) canvas.width = w;
-          if (canvas.height !== h) canvas.height = h;
+          if (screen.width !== w) screen.width = w;
+          if (screen.height !== h) screen.height = h;
         }
-        canvas.style.width = w + "px";
-        canvas.style.height = h + "px";
+        screen.style.width = w + "px";
+        screen.style.height = h + "px";
         return { w, h };
       };
       try {
         const ro = new ResizeObserver(() => { try { H.sizeCanvas(); } catch (_) {} });
-        const canvas = document.getElementById("screen");
         const host = canvas && canvas.getRootNode && canvas.getRootNode().host;
         if (host) ro.observe(host);
       } catch (_) {}
