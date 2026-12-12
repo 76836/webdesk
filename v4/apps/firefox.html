@@ -32,6 +32,9 @@
       left: 0; top: 0; right: 0; bottom: 0;
       width: 100%;
       height: 100%;
+      /* A transferred OffscreenCanvas cannot resize its backing bitmap here. */
+      object-fit: contain;
+      object-position: center;
       background: #000;
       z-index: 1;
       display: block;
