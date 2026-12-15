@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base id="runtime-base" href="./assets/jslinux/">
+  <title>JSLinux frame</title>
+  <style>
+    :root { color-scheme: dark; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; background: #080b10; color: #d5deea; overflow: hidden; }
+    #term_wrap { width: 100%; height: 100%; min-height: 0; display: block; padding: 0; }
+    #term_container { width: 100%; height: calc(100% - 34px); min-height: 0; overflow: auto; background: #06080c; }
+    .term { font-family: monospace, courier, fixed; font-weight: normal; font-variant-ligatures: none; color: #f0f0f0; background: #000; line-height: normal; overflow: hidden; white-space: nowrap; }
+    .term_content a { color: inherit; text-decoration: none; }
+    .term_content a:hover { text-decoration: underline; }
+    .term_cursor { color: #000; background: #00ff00; }
+    .term_char_size { display: inline-block; visibility: hidden; position: absolute; top: 0; left: -1000px; padding: 0; }
+    .term_textarea { position: absolute; top: 0; left: 0; width: 0; height: 0; padding: 0; border: 0; margin: 0; opacity: 0; resize: none; }
+    .term_scrollbar { position: relative; float: right; height: 100%; }
+    .term_track { height: 100%; width: 13px; position: relative; padding: 0 1px; }
+    .term_thumb { background: #64748b; height: 20px; width: 8px; cursor: pointer; overflow: hidden; position: absolute; top: 0; left: 3px; }
+    #term_bar { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-top: 1px solid #253143; color: #a7b4c6; font: 12px system-ui,sans-serif; }
+    #term_bar label { cursor: pointer; }
+    #files { max-width: 220px; }
+    #net_progress { width: 110px; height: 10px; }
+    #frame_alert { position: absolute; z-index: 5; left: 8px; right: 8px; top: 8px; padding: 9px 11px; border: 1px solid #8a5b28; border-radius: 8px; background: #241a0e; color: #ffdca3; font: 12px/1.4 system-ui,sans-serif; display: none; }
+    #copyright { display: none; }
+  </style>
+</head>
+<body>
+  <div id="frame_alert" role="status"></div>
+  <div id="term_wrap">
+    <div id="term_container"></div>
+    <div id="term_bar">
+      <label>Import into guest (one-way): <input type="file" id="files" multiple onchange="on_update_files(this.files)"></label>
+      <progress id="net_progress"></progress>
+      <span id="frame_status">Waiting for local virtual network…</span>
+    </div>
+  </div>
+  <div id="copyright">JSLinux by Fabrice Bellard</div>
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const assetBase = params.get('assetBase');
+    if (assetBase) document.getElementById('runtime-base').href = new URL(assetBase, location.href).href;
+
+    function showIssue(message) {
+      const text = String(message || 'Unknown JSLinux runtime error').slice(0, 800);
+      const alert = document.getElementById('frame_alert');
+      alert.textContent = 'JSLinux runtime issue: ' + text;
+      alert.style.display = 'block';
+      document.getElementById('frame_status').textContent = 'Runtime issue — see notice';
+      try { parent.postMessage({ type: 'webdesk-jslinux-frame-error', message: text }, location.origin); } catch (_) {}
+    }
+
+    window.addEventListener('error', (event) => {
+      if (event?.message) showIssue(event.message);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      showIssue(event?.reason?.message || event?.reason || 'unhandled promise rejection');
+    });
+
+    try {
+      const localModuleUrl = new URL('./tap-websocket.mjs', location.href);
+      const { installTapWebSocket, JSLINUX_NET_URL } = await import(localModuleUrl.href);
+      window.installWebDeskTap = (tap, expectedUrl = JSLINUX_NET_URL) => installTapWebSocket(window, tap, expectedUrl);
+
+      let runtimePromise = null;
+      window.loadJslinuxRuntime = () => {
+        if (runtimePromise) return runtimePromise;
+        runtimePromise = (async () => {
+          const loadScript = (name) => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = new URL(name, document.baseURI).href;
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error('Could not load ' + script.src));
+            document.head.appendChild(script);
+          });
+          document.getElementById('frame_status').textContent = 'Loading JSLinux runtime…';
+          await loadScript('term.js');
+          await loadScript('jslinux.js');
+          document.getElementById('frame_status').textContent = 'VM boot requested';
+          return true;
+        })().catch((error) => {
+          runtimePromise = null;
+          showIssue(error?.message || error);
+          throw error;
+        });
+        return runtimePromise;
+      };
+      window.__webdeskJslinuxFrameReady = true;
+      document.getElementById('frame_status').textContent = 'Virtual network ready; waiting for Start';
+      parent.postMessage({ type: 'webdesk-jslinux-frame-ready' }, location.origin);
+    } catch (error) {
+      showIssue(error?.message || error);
+      window.__webdeskJslinuxFrameReady = false;
+    }
+  </script>
+</body>
+</html>

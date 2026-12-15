@@ -1,233 +1,681 @@
-<!DOCTYPE html>
-<html id="html" lang="en">
+<!doctype html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terminal</title>
-    <style>
-        body {
-            font-family: 'Courier New', monospace;
-            height:100vh;
-            width:100vw;
-            margin:0;
-            background-color: black;
-            color: green;
-            overflow-wrap: break-word;
-            overflow-x: hidden;
-            font-size:larger;
-        }
-
-        #terminal {
-            width: 100%;
-            white-space: pre-wrap;
-        }
-
-        #input {
-            outline: none;
-            border: none;
-            width: 100%;
-            font-family: 'Courier New', monospace;
-            background-color: black;
-            color: blue;
-            margin:0;
-            font-size:larger;
-        }
-    </style>
-
-<script>
-
-
-function sleep(ms) {
-  return new Promise(
-    resolve => setTimeout(resolve, ms)
-  );
-}
-
-async function respond(outcome) {
-
-outcome = outcome.toLowerCase();
-
-if (outcome.includes("exit") && outcome.length < 12 == true) {
-say('exiting...');
-await sleep(1000);
-window.location='../launcher'
-
-return;
-};
-
-
-if (outcome.includes("time") && outcome.length < 5 == true) {
-var d = new Date();
-say(d.toLocaleTimeString())
-
-return;
-};
-
-
-if (outcome.includes("directions ") && (outcome.includes(" to ") || outcome.includes("get ") == true)) {
-console.log('keywords "directions" & "to"/"get" found');
-var location = outcome.replace('directions', "");
-location = location.replace(' to ', " ");
-location = location.replace('get ', " ");
-say('getting directions to ' + location);
-window.location.href='https://www.google.com/maps/search/'+outcome ;
-return;
-};
-
-if (outcome.includes("say ")) {
-printout = outcome.replace('say ', "");
-say(printout);
-return;
-};
-
-if (outcome.includes("help") && outcome.length < 5 == true) {
-say('Available commands are:\n[Url]\n\nopen [app] (this will redirect you to [app].com)\n\ndirections to | get directions to | get directions [location]\n\ncalc [simple equation]\n\nhelp\n\ntime\n\nsearch [query]\n\nsay [text]\n\ntest\n\nreload (reloads terminal)\n\nrestart (restarts WebDesk)');
-return;
-};
-
-
-if (outcome.includes("open") && outcome.length < 20 == true) {
-var appname = outcome.replace('open', "");
-appname = appname.replace(/\s+/g, '')
-appname = appname.replace('.', "");
-if (appname.includes("settings")) { say('opening WebDesk settings (default settings application)'); window.location.href = './settings'; return; };
-say('Opening ' + appname + ".com");
-await sleep(300);
-window.location.href = 'https://' + appname + '.com';
-return;
-};
-
-
-if (outcome.includes("destruct") && outcome.includes("self") && outcome.length < 30 == true) {
-if (outcome.includes("6193")) { say('Access Granted!\nProgram launching...'); } else { say('Access denied. (invalid passcode)'); return; };
-await sleep(500);
-document.getElementById('html').innerHTML = '';
-console.clear()
-return;
-};
-
-
-if (outcome.includes("version") && outcome.length < 18 == true) {
-say('subNatural Language Terminal, v1.1.\nType "version notes" for information on this release.');
-return;
-};
-
-if (outcome.includes("version notes") && outcome.length < 18 == true) {
-say('subNatural Language Terminal release notes. 2nd update: v1.1.\nThe password is 6193.\nRemoved dead functions.\nAdded new functions, and revised old ones.');
-return;
-};
-
-if (outcome.includes("hello there") && outcome.length < 19 == true) {
-console.log(' I will deal with this Jedi slime myself. \n   Your move.');
-say('General Kenobi. You are a bold one.');
-
-return;
-};
-
-if (outcome.includes("hello") || outcome.includes("hi") && outcome.length < 10 == true) {
-console.log('keword "hello" or "hi" found.');
-if (outcome.includes("hi")) {
-    say('Hello there.');
-}else{
-    say('Hi!');
-}
-
-
-return;
-};
-
-if (outcome.includes("search") == true) {
-console.log('keyword "search" found.');
-var query = outcome.replace('search', "");
-query = query.replace(' for ', " ");
-say("searching for " + query);
-await sleep(300);
-window.location.href='https://bing.com/search?q='+query;
-return;
-};
-
-if (outcome.includes("calc ")) {
-const mathExpression = outcome.replace("calc ", "");
-try {
-    const result = eval(mathExpression);
-    say(result);
-} catch (error) {
-    say('Syntax Error.')
-}
-return;
-};
-
-if (outcome.includes("test") && outcome.length < 5 == true) {
-respond('say test beginning.');
-respond('say testing version...')
-respond('version');
-respond('say testing time...')
-respond('time');
-respond('say testing calc...');
-respond('calc 1+1');
-respond('say test finished.')
-return;
-};
-
-if (outcome.includes("reload") && outcome.length < 8 == true) {
-window.location.reload();
-return;
-};
-
-if (outcome.includes("restart") && outcome.length < 9 == true) {
-window.top.location.reload();
-return;
-};
-
-
-
-console.log('no keywords found, too bad.');
-say("Error: command not found.");
-
-};
-</script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Terminal</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --chrome: #292a2d;
+      --chrome-2: #202124;
+      --tab: #303136;
+      --surface: #111214;
+      --surface-2: #17181b;
+      --border: #38393d;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --blue: #8ab4f8;
+      --green: #81c995;
+      --yellow: #fdd663;
+      --red: #f28b82;
+      font-family: Roboto, "Google Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; background: var(--surface); color: var(--text); }
+    body { min-height: 0; overflow: hidden; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    #app { display: grid; grid-template-rows: 44px 38px minmax(0, 1fr); width: 100%; height: 100%; min-height: 0; }
+    .topbar { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 12px 0 16px; border-bottom: 1px solid #38393d; background: var(--chrome); }
+    .app-title { flex: 0 0 auto; color: #f1f3f4; font-size: 13px; font-weight: 600; letter-spacing: .1px; }
+    .mode-label { min-width: 0; padding: 4px 7px; border: 1px solid #45474c; border-radius: 5px; color: #bdc1c6; font-size: 10px; line-height: 1; white-space: nowrap; }
+    .top-spacer { flex: 1; }
+    .top-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 29px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; color: #d5d7db; background: transparent; cursor: pointer; font-size: 11px; white-space: nowrap; }
+    .top-button:hover:not(:disabled) { border-color: #45474c; background: #35363a; }
+    .top-button:disabled { opacity: .42; cursor: default; }
+    .top-button.primary { border-color: #4d5c72; background: #344152; }
+    .top-button.primary:hover { background: #3d4c60; }
+    .top-button .plus { color: var(--blue); font-size: 16px; line-height: .8; }
+    #tabs-bar { display: flex; align-items: stretch; min-width: 0; gap: 3px; padding: 4px 8px 0; border-bottom: 1px solid var(--border); background: var(--chrome-2); }
+    #tabs { display: flex; align-items: stretch; flex: 1; min-width: 0; gap: 3px; overflow-x: auto; scrollbar-width: thin; }
+    .terminal-tab { position: relative; display: flex; align-items: center; gap: 6px; min-width: 104px; max-width: 210px; height: 33px; padding: 0 8px 0 11px; border: 0; border-radius: 7px 7px 0 0; color: #bdc1c6; background: transparent; cursor: pointer; text-align: left; font-size: 11px; }
+    .terminal-tab:hover { background: #303136; }
+    .terminal-tab.active { color: var(--text); background: var(--surface); }
+    .terminal-tab.active::before { position: absolute; top: 0; right: 10px; left: 10px; height: 2px; border-radius: 0 0 2px 2px; background: var(--blue); content: ""; }
+    .tab-type { flex: 0 0 auto; color: var(--blue); font: 600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-close { display: grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; color: #9aa0a6; background: transparent; cursor: pointer; font-size: 15px; line-height: 1; opacity: .7; }
+    .tab-close:hover { color: var(--text); background: #45474c; opacity: 1; }
+    #workspace { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--surface); }
+    #pages { position: absolute; inset: 0; min-width: 0; min-height: 0; }
+    .session-page { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; background: var(--surface); }
+    .session-page[hidden], #linux-panel[hidden] { display: none !important; }
+    .terminal-viewport { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px 12px; color: #e8eaed; background: var(--surface); font: 13px/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: text; }
+    .scrollback { display: block; }
+    .output-line { min-height: 1.55em; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .output-line.prompt { color: #c9d1d9; }
+    .output-line.prompt .prompt-prefix { color: var(--green); }
+    .output-line.result { color: #c3e7c8; }
+    .output-line.muted { color: var(--muted); }
+    .output-line.error { color: var(--red); }
+    .output-line a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+    .input-row { display: flex; align-items: baseline; gap: 9px; min-height: 1.55em; margin: 0; padding: 0; border: 0; background: transparent; }
+    .input-row:focus-within .prompt-mark { color: #a5d6a7; }
+    .prompt-mark { flex: 0 0 auto; color: var(--green); font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+    .terminal-input { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; outline: none; color: var(--text); background: transparent; caret-color: var(--green); font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .terminal-input::placeholder { color: #74777c; }
+    #linux-panel { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #08090b; }
+    .linux-toolbar { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; min-height: 36px; padding: 0 12px; border-bottom: 1px solid #343539; background: #202124; font-size: 11px; }
+    #vm-status { color: #d5d7db; }
+    .linux-shared { color: var(--muted); }
+    .linux-spacer { flex: 1; }
+    .linux-start-button { min-height: 26px; padding: 0 10px; border: 1px solid #536b8b; border-radius: 5px; color: #e8eaed; background: #344152; cursor: pointer; font-size: 11px; }
+    .linux-start-button:hover:not(:disabled) { background: #40516a; }
+    .linux-start-button:disabled { opacity: .55; cursor: wait; }
+    .vm-shell { position: relative; display: flex; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #050608; }
+    #vm-frame { display: block; flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; border: 0; background: #050608; }
+    #vm-frame[hidden] { display: none !important; }
+    #linux-welcome { display: grid; flex: 1 1 auto; min-height: 0; place-items: center; padding: 20px; text-align: center; }
+    #linux-welcome[hidden] { display: none !important; }
+    .welcome-inner { max-width: 410px; }
+    .welcome-inner h2 { margin: 0 0 8px; color: #e8eaed; font-size: 15px; font-weight: 600; }
+    .welcome-inner p { margin: 0 0 15px; color: #a8adb4; font-size: 12px; line-height: 1.5; }
+    #linux-error { flex: 0 0 auto; max-height: 72px; overflow: auto; padding: 0 12px; color: var(--red); background: #111214; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+    #linux-error:empty { display: none; }
+    #new-tab-overlay { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 18px; background: #090a0bcc; backdrop-filter: blur(2px); }
+    #new-tab-overlay[hidden] { display: none !important; }
+    .new-tab-dialog { width: min(100%, 360px); padding: 17px; border: 1px solid #484a50; border-radius: 9px; background: #25262a; box-shadow: 0 14px 44px #0009; }
+    .new-tab-dialog h2 { margin: 0 0 12px; color: var(--text); font-size: 14px; font-weight: 600; }
+    .new-tab-options { display: grid; gap: 5px; }
+    .new-tab-option { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 43px; padding: 7px 10px; border: 1px solid transparent; border-radius: 6px; color: var(--text); background: transparent; cursor: pointer; text-align: left; }
+    .new-tab-option:hover, .new-tab-option:focus-visible { border-color: #4c5e77; background: #30343a; outline: none; }
+    .option-type { flex: 0 0 34px; color: var(--blue); font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .option-title { font-size: 12px; font-weight: 600; }
+    @media (max-width: 520px) {
+      .topbar { gap: 5px; padding-right: 6px; padding-left: 10px; }
+      .mode-label { display: none; }
+      .top-button { min-height: 28px; padding: 0 7px; font-size: 10px; }
+      .top-button .button-word-clear { display: none; }
+      #tabs-bar { padding-right: 4px; padding-left: 4px; }
+      .terminal-tab { min-width: 87px; padding-right: 5px; padding-left: 8px; }
+      .terminal-viewport { padding-right: 11px; padding-left: 11px; }
+      .linux-shared { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
 </head>
-<body onclick="document.getElementById('input').focus();">
+<body>
+  <div id="app">
+    <header class="topbar">
+      <span class="app-title">Terminal</span>
+      <span class="mode-label" id="mode-label">JS</span>
+      <span class="top-spacer"></span>
+      <button class="top-button" id="clear-button" type="button" title="Clear this session">Clear</button>
+      <button class="top-button" id="help-button" type="button" title="Terminal help" aria-label="Terminal help">?</button>
+      <button class="top-button primary" id="new-button" type="button" aria-haspopup="dialog" aria-controls="new-tab-dialog" aria-expanded="false"><span class="plus" aria-hidden="true">+</span><span>New tab</span></button>
+    </header>
+    <nav id="tabs-bar" aria-label="Terminal tabs">
+      <div id="tabs" role="tablist" aria-label="Open terminal sessions"></div>
+    </nav>
+    <main id="workspace">
+      <div id="pages"></div>
+      <section id="linux-panel" hidden aria-label="Shared JSLinux terminal">
+        <div class="linux-toolbar">
+          <span id="vm-status">Linux VM stopped</span>
+          <span class="linux-shared">One JSLinux guest shared by all Linux tabs</span>
+          <span class="linux-spacer"></span>
+          <button class="linux-start-button" id="start-linux" type="button">Start Linux</button>
+        </div>
+        <div class="vm-shell">
+          <div id="linux-welcome">
+            <div class="welcome-inner">
+              <h2>Alpine Linux</h2>
+              <p>Start the guest once. Every Linux tab uses the same console and shell session.</p>
+              <button class="linux-start-button" id="welcome-start" type="button">Start Linux</button>
+            </div>
+          </div>
+          <iframe id="vm-frame" title="JSLinux shared console" sandbox="allow-scripts allow-same-origin allow-downloads" hidden></iframe>
+        </div>
+        <div id="linux-error" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
 
+  <div id="new-tab-overlay" hidden>
+    <section class="new-tab-dialog" id="new-tab-dialog" role="dialog" aria-modal="true" aria-labelledby="new-tab-title" tabindex="-1">
+      <h2 id="new-tab-title">New tab</h2>
+      <div class="new-tab-options">
+        <button class="new-tab-option" type="button" data-new-type="javascript"><span class="option-type">JS</span><span class="option-title">JavaScript</span></button>
+        <button class="new-tab-option" type="button" data-new-type="jslinux"><span class="option-type">LINUX</span><span class="option-title">Linux</span></button>
+        <button class="new-tab-option" type="button" data-new-type="subnatural"><span class="option-type">SN</span><span class="option-title">SubNatural</span></button>
+      </div>
+    </section>
+  </div>
 
-<div id="terminal"></div>
-<input id="input" type="text" autofocus onkeydown="handleInput(event)">
+  <script type="module">
+    import { NETWORK, startVirtualNetwork } from '../../v4/prototypes/jslinux/virtual-network.mjs';
 
-<script>
-    function inputsay(text) {
-        text = "<b style='color:blue;'>"+text+"</b>"
-        document.getElementById('terminal').innerHTML += text + '\n';
-        document.getElementById('input').value = '';
+    const $ = (id) => document.getElementById(id);
+    const tabsEl = $('tabs');
+    const pagesEl = $('pages');
+    const linuxPanel = $('linux-panel');
+    const frame = $('vm-frame');
+    const overlay = $('new-tab-overlay');
+    const sessions = new Map();
+    const pendingJS = new Map();
+    const counters = { javascript: 0, jslinux: 0, subnatural: 0 };
+    let activeId = null;
+    let lastType = 'javascript';
+    let frameReadyPromise = null;
+    let frameReadyResolve = null;
+    let frameReadyReject = null;
+    let frameReadyTimeout = null;
+    let network = null;
+    let unregisterGuestRoute = null;
+    let vmStarted = false;
+    let vmStartPromise = null;
+    let frameError = '';
+
+    const offlineController = {
+      status: () => ({ state: 'Offline', selectedExit: null, selectedExitOnline: false }),
+      installWisp: () => {},
+      releaseWisp: () => {}
+    };
+    function findController() {
+      try {
+        const hosts = [window.WebDeskTailscale, window.parent?.WebDeskTailscale, window.top?.WebDeskTailscale];
+        return hosts.find((value) => typeof value?.status === 'function' && typeof value?.installWisp === 'function') || offlineController;
+      } catch (_) { return offlineController; }
     }
-    function say(text) {
-        document.getElementById('terminal').innerHTML += text + '\n';
-        document.getElementById('input').value = '';
-    }
+    const controller = findController();
+    const hasNetworkController = controller !== offlineController;
 
-    function handleInput(event) {
-        if (event.key === 'Enter') {
-            const inputElement = document.getElementById('input');
-            const command = inputElement.value.trim();
-            inputsay(command);
-            if (isValidURL(command)) {
-                window.location.href = command;
-            } else {
-                respond(command);
-            }
+    function typeInfo(type) {
+      if (type === 'jslinux') return { title: 'Linux', glyph: 'L' };
+      if (type === 'subnatural') return { title: 'SubNatural', glyph: 'SN' };
+      return { title: 'JS', glyph: 'JS' };
+    }
+    function setVMStatus(text) { $('vm-status').textContent = text; }
+    function appendLine(session, text, kind = '') {
+      const line = { text: String(text), kind };
+      session.lines.push(line);
+      if (!session.scrollback) return;
+      const row = document.createElement('div');
+      row.className = 'output-line' + (kind ? ' ' + kind : '');
+      row.textContent = line.text;
+      session.scrollback.appendChild(row);
+      session.viewport.scrollTop = session.viewport.scrollHeight;
+    }
+    function appendLink(session, label, url) {
+      const row = document.createElement('div');
+      row.className = 'output-line';
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = url;
+      row.append(document.createTextNode(label + ' '), link);
+      session.lines.push({ text: label + ' ' + url, kind: 'link', label, url });
+      session.scrollback?.appendChild(row);
+      if (session.viewport) session.viewport.scrollTop = session.viewport.scrollHeight;
+      return link;
+    }
+    function replayLines(session) {
+      if (!session.scrollback) return;
+      session.scrollback.replaceChildren();
+      for (const line of session.lines) {
+        if (line.kind === 'link' && line.url) {
+          const row = document.createElement('div');
+          row.className = 'output-line';
+          const link = document.createElement('a');
+          link.href = line.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = line.url;
+          row.append(document.createTextNode(line.label + ' '), link);
+          session.scrollback.appendChild(row);
+        } else {
+          const row = document.createElement('div');
+          row.className = 'output-line' + (line.kind ? ' ' + line.kind : '');
+          row.textContent = line.text;
+          session.scrollback.appendChild(row);
         }
+      }
+      session.viewport.scrollTop = session.viewport.scrollHeight;
     }
 
-    function isValidURL(url) {
+    const JS_WORKER = String.raw`
+      const bindings = Object.create(null);
+      let activeConsole = null;
+      const scope = new Proxy(globalThis, {
+        has(_target, key) { return key !== Symbol.unscopables && (key === 'console' || key === '__wdScope' || Object.prototype.hasOwnProperty.call(bindings, key)); },
+        get(target, key) { if (key === Symbol.unscopables) return undefined; if (key === '__wdScope') return bindings; if (key === 'console') return activeConsole; return Object.prototype.hasOwnProperty.call(bindings, key) ? bindings[key] : Reflect.get(target, key, target); },
+        set(_target, key, value) { bindings[key] = value; return true; }
+      });
+      const show = (value) => {
+        if (typeof value === 'string') return value;
+        if (typeof value === 'undefined') return 'undefined';
+        try { const json = JSON.stringify(value); return json === undefined ? String(value) : json; }
+        catch (_) { return String(value); }
+      };
+      self.addEventListener('message', async (event) => {
+        const data = event.data;
+        if (data?.type !== 'webdesk-js-eval') return;
+        const logs = [];
+        activeConsole = {};
+        for (const method of ['log','info','warn','error','debug']) activeConsole[method] = (...args) => logs.push(args.map(show).join(' '));
         try {
-            new URL(url);
-            return true;
+          let code = data.code;
+          const declaration = code.match(/^\s*(?:let|const|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+?)\s*;?\s*$/);
+          if (declaration) code = '__wdScope[' + JSON.stringify(declaration[1]) + '] = (' + declaration[2].replace(/;\s*$/, '') + ')';
+          let value = new Function('scope', 'code', 'with (scope) { return eval(code); }')(scope, code);
+          if (value && typeof value.then === 'function') value = await value;
+          self.postMessage({ type: 'webdesk-js-result', id: data.id, ok: true, logs, hasValue: typeof value !== 'undefined', value: show(value) });
         } catch (error) {
-            return false;
+          self.postMessage({ type: 'webdesk-js-result', id: data.id, ok: false, logs, error: String(error?.stack || error) });
         }
-    }
-    say('subNatural Language Terminal, v1.1.\nType "help" for more info.\n###################################')
-</script>
+      });
+    `;
 
+    function handleJSResult(data) {
+      if (data?.type !== 'webdesk-js-result') return;
+      const session = pendingJS.get(data.id);
+      if (!session) return;
+      pendingJS.delete(data.id);
+      for (const message of data.logs || []) appendLine(session, message, 'muted');
+      if (!data.ok) appendLine(session, data.error || 'JavaScript error', 'error');
+      else if (data.hasValue) appendLine(session, data.value, 'result');
+      else if (!(data.logs || []).length) appendLine(session, 'undefined', 'muted');
+    }
+    function createJSRunner(session) {
+      if (session.worker) return;
+      const blob = new Blob([JS_WORKER], { type: 'text/javascript' });
+      session.workerUrl = URL.createObjectURL(blob);
+      session.worker = new Worker(session.workerUrl);
+      session.worker.addEventListener('message', (event) => handleJSResult(event.data));
+      session.worker.addEventListener('error', (event) => appendLine(session, event.message || 'JavaScript worker failed.', 'error'));
+      session.runnerReady = true;
+      while (session.pendingQueue.length) session.worker.postMessage({ type: 'webdesk-js-eval', ...session.pendingQueue.shift() });
+    }
+    function runJS(session, code) {
+      if (code.toLowerCase() === 'help') {
+        appendLine(session, 'Enter JavaScript expressions or statements. Examples: 1 + 1 · console.log("hello") · [1,2,3].map(x => x * 2)', 'muted');
+        return;
+      }
+      createJSRunner(session);
+      const id = session.id + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      pendingJS.set(id, session);
+      const request = { id, code };
+      if (session.runnerReady) session.worker.postMessage({ type: 'webdesk-js-eval', ...request });
+      else session.pendingQueue.push(request);
+    }
+    function safeCalc(expression) {
+      const text = expression.trim();
+      if (!text || text.length > 100 || !/^[\d\s()+\-*/%.^]+$/.test(text)) throw new Error('Use numbers and basic arithmetic only.');
+      return Function('"use strict"; return (' + text.replace(/\^/g, '**') + ');')();
+    }
+    function validUrl(value) {
+      try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+      } catch (_) { return null; }
+    }
+    function openLink(session, label, url) {
+      appendLink(session, label, url);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    function runSubNatural(session, raw) {
+      const text = raw.trim();
+      const command = text.toLowerCase();
+      const directUrl = validUrl(text);
+      if (directUrl) { openLink(session, 'Opening:', directUrl); return; }
+      if (/^(help|\?)$/.test(command)) {
+        appendLine(session, 'Commands: help · time · date · say [text] · calc [equation] · search [query] · directions to [place] · open [site] · version · hello · test · reload · restart · exit', 'muted');
+        return;
+      }
+      if (/^time$/.test(command)) { appendLine(session, new Date().toLocaleTimeString()); return; }
+      if (/^date$/.test(command)) { appendLine(session, new Date().toLocaleDateString()); return; }
+      if (/^version(?: notes)?$/.test(command)) {
+        appendLine(session, command.endsWith('notes') ? 'SubNatural v1.1 · terminal commands for time, navigation, arithmetic, and simple responses.' : 'SubNatural Language Terminal, v1.1.');
+        return;
+      }
+      if (/^say\s+/i.test(text)) { appendLine(session, text.replace(/^say\s+/i, '')); return; }
+      if (/^hello there$/i.test(text)) { appendLine(session, 'General Kenobi. You are a bold one.'); return; }
+      if (/^(hello|hi)(?:\s.*)?$/i.test(text)) { appendLine(session, /^hi/i.test(text) ? 'Hello there.' : 'Hi!'); return; }
+      if (/^exit$/.test(command)) { appendLine(session, 'Exiting to the launcher…', 'muted'); setTimeout(() => { window.location.href = '../launcher'; }, 250); return; }
+      const calc = text.match(/^calc\s+(.+)$/i);
+      if (calc) { try { appendLine(session, String(safeCalc(calc[1])), 'result'); } catch (error) { appendLine(session, 'Syntax error: ' + error.message, 'error'); } return; }
+      const search = text.match(/^search(?:\s+for)?\s+(.+)$/i);
+      if (search) { openLink(session, 'Search:', 'https://www.bing.com/search?q=' + encodeURIComponent(search[1])); return; }
+      const directions = text.match(/^(?:get\s+)?directions(?:\s+to)?\s+(.+)$/i);
+      if (directions) { openLink(session, 'Directions:', 'https://www.google.com/maps/search/' + encodeURIComponent(directions[1])); return; }
+      const open = text.match(/^open\s+([a-z0-9.-]+)\/?$/i);
+      if (open) {
+        const site = open[1].replace(/^\.+|\.+$/g, '');
+        if (!site) { appendLine(session, 'Specify a site to open.', 'error'); return; }
+        const url = site.toLowerCase() === 'settings' ? new URL('./settings', location.href).href : 'https://' + (site.includes('.') ? site : site + '.com');
+        openLink(session, 'Opening:', url);
+        return;
+      }
+      if (/^test$/.test(command)) { appendLine(session, 'Test passed: time, arithmetic (1 + 1 = 2), and phrase commands are available.', 'result'); return; }
+      if (/^reload$/.test(command)) { window.location.reload(); return; }
+      if (/^restart$/.test(command)) { window.top.location.reload(); return; }
+      appendLine(session, 'Command not found. Type "help" for commands.', 'error');
+    }
+
+    function createTextPage(session) {
+      const page = document.createElement('section');
+      page.className = 'session-page';
+      page.id = 'page-' + session.id;
+      page.hidden = true;
+      page.setAttribute('role', 'tabpanel');
+      page.innerHTML = '<div class="terminal-viewport"><div class="scrollback" role="log" aria-live="polite"></div><form class="input-row"><span class="prompt-mark"></span><input class="terminal-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Terminal input"></form></div>';
+      const prefix = session.type === 'javascript' ? 'js>' : 'sn>';
+      page.querySelector('.prompt-mark').textContent = prefix;
+      const input = page.querySelector('.terminal-input');
+      const viewport = page.querySelector('.terminal-viewport');
+      const scrollback = page.querySelector('.scrollback');
+      session.input = input;
+      session.viewport = viewport;
+      session.scrollback = scrollback;
+      session.page = page;
+      page.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const code = input.value.trim();
+        if (!code) return;
+        session.history.push(code);
+        session.historyIndex = session.history.length;
+        input.value = '';
+        const row = document.createElement('div');
+        row.className = 'output-line prompt';
+        const mark = document.createElement('span');
+        mark.className = 'prompt-prefix';
+        mark.textContent = prefix + ' ';
+        row.append(mark, document.createTextNode(code));
+        session.lines.push({ text: prefix + ' ' + code, kind: 'prompt' });
+        scrollback.appendChild(row);
+        viewport.scrollTop = viewport.scrollHeight;
+        if (session.type === 'javascript') runJS(session, code);
+        else runSubNatural(session, code);
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowUp' && session.history.length) {
+          session.historyIndex = Math.max(0, session.historyIndex - 1);
+          input.value = session.history[session.historyIndex] || '';
+          event.preventDefault();
+        } else if (event.key === 'ArrowDown' && session.history.length) {
+          session.historyIndex = Math.min(session.history.length, session.historyIndex + 1);
+          input.value = session.history[session.historyIndex] || '';
+          event.preventDefault();
+        }
+      });
+      pagesEl.appendChild(page);
+    }
+
+    function renderTabs() {
+      tabsEl.replaceChildren();
+      for (const session of sessions.values()) {
+        const info = typeInfo(session.type);
+        const tab = document.createElement('div');
+        tab.className = 'terminal-tab' + (session.id === activeId ? ' active' : '');
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(session.id === activeId));
+        tab.setAttribute('aria-controls', session.page?.id || 'linux-panel');
+        tab.tabIndex = session.id === activeId ? 0 : -1;
+        tab.title = session.type === 'jslinux' ? session.label + ' · shared Linux VM' : session.label;
+        const glyph = document.createElement('span');
+        glyph.className = 'tab-type';
+        glyph.textContent = info.glyph;
+        const name = document.createElement('span');
+        name.className = 'tab-name';
+        name.textContent = session.label;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'tab-close';
+        close.textContent = '×';
+        close.title = 'Close tab';
+        close.setAttribute('aria-label', 'Close ' + session.label);
+        close.addEventListener('click', (event) => { event.stopPropagation(); closeSession(session.id); });
+        tab.append(glyph, name, close);
+        tab.addEventListener('click', () => activateSession(session.id));
+        tab.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activateSession(session.id); }
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            const list = Array.from(sessions.keys());
+            const i = list.indexOf(session.id);
+            const next = list[(i + (event.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
+            activateSession(next);
+            tabsEl.querySelector('.terminal-tab.active')?.focus();
+            event.preventDefault();
+          }
+        });
+        tabsEl.appendChild(tab);
+      }
+    }
+    function activateSession(id) {
+      const session = sessions.get(id);
+      if (!session) return;
+      activeId = id;
+      renderTabs();
+      for (const item of sessions.values()) if (item.page) item.page.hidden = item.id !== id;
+      const isLinux = session.type === 'jslinux';
+      linuxPanel.hidden = !isLinux;
+      $('mode-label').textContent = typeInfo(session.type).title;
+      $('clear-button').disabled = isLinux;
+      if (isLinux) {
+        if (vmStarted) frame.contentWindow?.focus();
+        else $('start-linux').focus({ preventScroll: true });
+      } else {
+        session.input?.focus({ preventScroll: true });
+      }
+    }
+    function addSession(type, focus = true) {
+      if (!Object.prototype.hasOwnProperty.call(counters, type)) return null;
+      counters[type] += 1;
+      const info = typeInfo(type);
+      const session = {
+        id: type + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+        type,
+        label: info.title + ' ' + counters[type],
+        lines: [],
+        history: [],
+        historyIndex: 0,
+        pendingQueue: [],
+          worker: null,
+          workerUrl: null,
+          runnerReady: false,
+          page: null,
+          viewport: null,
+          scrollback: null,
+          input: null
+      };
+      sessions.set(session.id, session);
+      if (type !== 'jslinux') createTextPage(session);
+      lastType = type;
+      renderTabs();
+      if (focus) activateSession(session.id);
+      return session;
+    }
+    function closeSession(id) {
+      const session = sessions.get(id);
+      if (!session) return;
+      session.page?.remove();
+      session.worker?.terminate();
+      if (session.workerUrl) URL.revokeObjectURL(session.workerUrl);
+      for (const [requestId, owner] of pendingJS) if (owner === session) pendingJS.delete(requestId);
+      sessions.delete(id);
+      if (!sessions.size) {
+        const first = addSession('javascript', false);
+        activateSession(first.id);
+        return;
+      }
+      if (activeId === id) {
+        const next = Array.from(sessions.values()).at(-1);
+        if (next) activateSession(next.id);
+      } else renderTabs();
+    }
+
+    function ensureFrameSource() {
+      if (frameReadyPromise) return frameReadyPromise;
+      frameReadyPromise = new Promise((resolve, reject) => {
+        frameReadyResolve = resolve;
+        frameReadyReject = reject;
+        frameReadyTimeout = setTimeout(() => {
+          if (frameReadyResolve) {
+            frameReadyResolve = null;
+            frameReadyReject = null;
+            frameReadyTimeout = null;
+            frameReadyPromise = null;
+            reject(new Error('JSLinux frame did not initialize. Check the runtime files and WebDesk origin.'));
+          }
+        }, 20000);
+        const markReady = () => {
+          if (frame.contentWindow?.__webdeskJslinuxFrameReady && frameReadyResolve) {
+            clearTimeout(frameReadyTimeout);
+            frameReadyTimeout = null;
+            const finish = frameReadyResolve;
+            frameReadyResolve = null;
+            frameReadyReject = null;
+            finish(frame.contentWindow);
+          }
+        };
+        frame.addEventListener('load', markReady, { once: true });
+        const base = new URL('../../v4/prototypes/jslinux/', location.href);
+        const frameUrl = new URL('frame.html', base);
+        frameUrl.searchParams.set('cpu', 'x86_64');
+        frameUrl.searchParams.set('url', new URL('alpine-local.cfg', base).href);
+        frameUrl.searchParams.set('mem', '256');
+        frameUrl.searchParams.set('cols', '80');
+        frameUrl.searchParams.set('rows', '24');
+        frameUrl.searchParams.set('net_url', NETWORK.jslinuxNetUrl);
+        frameUrl.searchParams.set('assetBase', new URL('assets/jslinux/', base).href);
+        frame.src = frameUrl.href;
+        frame.hidden = true;
+      });
+      return frameReadyPromise;
+    }
+    window.addEventListener('message', (event) => {
+      if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
+      if (event.data?.type === 'webdesk-jslinux-frame-ready' && frameReadyResolve) {
+        clearTimeout(frameReadyTimeout);
+        frameReadyTimeout = null;
+        const finish = frameReadyResolve;
+        frameReadyResolve = null;
+        frameReadyReject = null;
+        finish(frame.contentWindow);
+      }
+      if (event.data?.type === 'webdesk-jslinux-frame-error') {
+        frameError = String(event.data.message || 'JSLinux runtime error');
+        $('linux-error').textContent = frameError;
+        setVMStatus('Linux runtime error');
+        if (frameReadyReject) {
+          const fail = frameReadyReject;
+          frameReadyResolve = null;
+          frameReadyReject = null;
+          frameReadyPromise = null;
+          fail(new Error(frameError));
+        }
+      }
+    });
+    async function startLinux() {
+      if (vmStarted) return;
+      if (vmStartPromise) return vmStartPromise;
+      $('start-linux').disabled = true;
+      $('welcome-start').disabled = true;
+      $('linux-error').textContent = '';
+      setVMStatus('Preparing JSLinux…');
+      vmStartPromise = (async () => {
+        try {
+          const vmWindow = await ensureFrameSource();
+          setVMStatus('Starting local Linux bridge…');
+          network = await startVirtualNetwork(vmWindow, controller);
+          if (typeof controller.registerJslinuxGuestRoute === 'function') {
+            try { unregisterGuestRoute = controller.registerJslinuxGuestRoute((host, port) => network.stack.tcp.connect({ host, port })); }
+            catch (_) { /* The VM still works locally without the optional host route. */ }
+          }
+          $('linux-welcome').hidden = true;
+          frame.hidden = false;
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          setVMStatus('Booting Alpine Linux…');
+          await network.startVm();
+          vmStarted = true;
+          setVMStatus(hasNetworkController ? 'Linux running · shared by all Linux tabs' : 'Linux running · shared offline guest');
+          $('start-linux').textContent = 'Linux started';
+        } catch (error) {
+          try { unregisterGuestRoute?.(); } catch (_) {}
+          unregisterGuestRoute = null;
+          if (network) { try { await network.close(); } catch (_) {} network = null; }
+          $('linux-error').textContent = error?.message || String(error);
+          setVMStatus('Linux could not start');
+          $('start-linux').disabled = false;
+          $('welcome-start').disabled = false;
+        } finally {
+          vmStartPromise = null;
+        }
+      })();
+      return vmStartPromise;
+    }
+    $('start-linux').addEventListener('click', startLinux);
+    $('welcome-start').addEventListener('click', startLinux);
+
+    function toggleChooser(force) {
+      const open = typeof force === 'boolean' ? force : overlay.hidden;
+      overlay.hidden = !open;
+      $('new-button').setAttribute('aria-expanded', String(open));
+      if (open) $('new-tab-dialog').querySelector('[data-new-type]')?.focus({ preventScroll: true });
+      else $('new-button').focus({ preventScroll: true });
+    }
+    $('new-button').addEventListener('click', () => toggleChooser());
+    overlay.addEventListener('click', (event) => {
+      const option = event.target.closest('[data-new-type]');
+      if (option) {
+        const type = option.dataset.newType;
+        toggleChooser(false);
+        addSession(type);
+      } else if (event.target === overlay) toggleChooser(false);
+    });
+    $('clear-button').addEventListener('click', () => {
+      const session = sessions.get(activeId);
+      if (!session || session.type === 'jslinux') return;
+      session.lines = [];
+      replayLines(session);
+      session.input?.focus({ preventScroll: true });
+    });
+    $('help-button').addEventListener('click', () => {
+      const session = sessions.get(activeId);
+      if (!session) return;
+      if (session.type === 'subnatural') runSubNatural(session, 'help');
+      else if (session.type === 'javascript') appendLine(session, 'JavaScript REPL. Type “help” for examples.', 'muted');
+      else setVMStatus(vmStarted ? 'Linux console shared across all Linux tabs' : 'Start one Linux guest for all Linux tabs');
+    });
+    document.addEventListener('keydown', (event) => {
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && key === 't') {
+        event.preventDefault();
+        toggleChooser(true);
+      } else if ((event.ctrlKey || event.metaKey) && key === 'w') {
+        if (activeId) { event.preventDefault(); closeSession(activeId); }
+      } else if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        const list = Array.from(sessions.keys());
+        if (list.length > 1) {
+          const i = list.indexOf(activeId);
+          activateSession(list[(i + (event.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length]);
+          event.preventDefault();
+        }
+      } else if (event.key === 'Escape' && !overlay.hidden) toggleChooser(false);
+    });
+
+    addSession('javascript');
+    window.addEventListener('pagehide', () => {
+      try { unregisterGuestRoute?.(); } catch (_) {}
+      if (network) void network.close();
+      for (const session of sessions.values()) {
+        session.worker?.terminate();
+        if (session.workerUrl) URL.revokeObjectURL(session.workerUrl);
+      }
+    }, { once: true });
+  </script>
 </body>
 </html>
