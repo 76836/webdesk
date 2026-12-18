@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebDeskOS 2027</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik+Glitch&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    html, body {
+      margin: 0; min-height: 100%; background: #000; color: #fff;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage {
+      min-height: 100dvh; overflow-x: hidden;
+      background:
+        radial-gradient(60% 48% at 50% -10%, rgba(99,102,241,.22), rgba(168,85,247,.06) 44%, transparent 74%),
+        radial-gradient(45% 40% at 18% 28%, rgba(99,102,241,.09), transparent 65%),
+        radial-gradient(42% 38% at 84% 72%, rgba(168,85,247,.1), transparent 65%),
+        #000;
+    }
+    .hero-title {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-weight: 600; font-size: clamp(2.5rem, 6.6vw, 5.3rem);
+      letter-spacing: -0.025em; line-height: 1.08; margin: 0;
+      background: linear-gradient(135deg, #fff 30%, rgba(255,255,255,.4) 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand-accent {
+      background: linear-gradient(90deg, #6366f1, #a855f7);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .glitch-year {
+      font-family: 'Rubik Glitch', system-ui, sans-serif;
+      font-weight: 400; letter-spacing: .02em;
+      background: linear-gradient(135deg, #fff 30%, rgba(255,255,255,.4) 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(219,225,238,.88));
+      color: #090b10; border: 1px solid rgba(255,255,255,.85);
+      box-shadow: inset 0 1px 0 #fff, 0 14px 40px -10px rgba(99,102,241,.35), 0 2px 10px rgba(0,0,0,.55);
+      transition: transform .18s ease, box-shadow .22s ease, filter .2s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.04); transform: translateY(-1px);
+      box-shadow: inset 0 1px 0 #fff, 0 20px 52px -10px rgba(168,85,247,.45), 0 4px 14px rgba(0,0,0,.65);
+    }
+    .btn-primary:active:not(:disabled) { transform: scale(.99); }
+    .btn-glass {
+      background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.035));
+      color: rgba(241,245,249,.94); border: 1px solid rgba(255,255,255,.16);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 14px 36px -12px rgba(0,0,0,.72);
+      transition: transform .18s ease, background .2s ease, border-color .2s ease;
+    }
+    .btn-glass:hover { background: rgba(255,255,255,.13); border-color: rgba(255,255,255,.3); transform: translateY(-1px); }
+    .glass-panel {
+      background: rgba(11,13,20,.88); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255,255,255,.12); box-shadow: 0 28px 80px rgba(0,0,0,.78);
+    }
+    #dragOverlay { opacity: 0; pointer-events: none; transition: opacity .18s ease; background: rgba(0,0,0,.8); backdrop-filter: blur(12px); }
+    #dragOverlay.active { opacity: 1; }
+    .fade-in { animation: fadeIn .2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="stage flex flex-col">
+
+  <div id="dragOverlay" class="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div class="px-10 py-7 rounded-3xl border border-white/25 bg-white/5 text-xl font-medium">Drop to mount</div>
+  </div>
+
+  <input id="inputZip" type="file" accept=".zip,application/zip" class="hidden" />
+  <input id="inputHtml" type="file" accept=".html,.htm,text/html" class="hidden" />
+  <input id="inputFolder" type="file" webkitdirectory directory multiple class="hidden" />
+
+  <main class="flex-1 w-full px-6 py-12 flex flex-col items-center justify-center text-center">
+    <h1 class="hero-title select-none max-w-5xl">
+      WebDesk<span class="brand-accent">OS</span> <span class="glitch-year">2027</span>
+    </h1>
+
+    <div class="mt-10 sm:mt-12 flex flex-col items-center gap-4 w-full max-w-xl relative">
+      <button id="btnStart" type="button"
+        class="btn-primary w-full max-w-[30rem] sm:w-[30rem] px-14 py-4 rounded-full text-[17px] font-semibold tracking-[0.015em] cursor-pointer">
+        Start
+      </button>
+
+      <div id="emptyActions" class="flex flex-col sm:flex-row items-center justify-center gap-3 w-full">
+        <div class="relative w-full sm:w-auto">
+          <button id="btnUpload" type="button" class="btn-glass w-full sm:w-auto px-6 py-2.5 rounded-full text-[13px] font-medium cursor-pointer whitespace-nowrap">
+            Upload OS
+          </button>
+          <div id="uploadMenu" class="hidden absolute left-1/2 -translate-x-1/2 top-full mt-2.5 w-48 glass-panel rounded-2xl p-1.5 z-30 fade-in text-left">
+            <button data-pick="zip" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">ZIP archive</button>
+            <button data-pick="html" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">Single HTML file</button>
+            <button data-pick="folder" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">Local folder</button>
+          </div>
+        </div>
+
+        <button id="btnDownload" type="button" class="btn-glass w-full sm:w-auto px-6 py-2.5 rounded-full text-[13px] font-medium cursor-pointer whitespace-nowrap">
+          Download from the internet
+        </button>
+      </div>
+
+      <div id="loadedActions" class="hidden relative">
+        <button id="btnManage" type="button" class="btn-glass inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium cursor-pointer whitespace-nowrap">
+          <span>Replace OS</span>
+          <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="manageMenu" class="hidden absolute left-1/2 -translate-x-1/2 top-full mt-2.5 w-60 glass-panel rounded-2xl p-1.5 z-30 fade-in text-left">
+          <button data-pick="zip" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">Upload OS (.zip)</button>
+          <button data-pick="html" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">Upload OS (.html)</button>
+          <button data-pick="folder" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">Upload OS (folder)</button>
+          <button id="btnManageDl" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-slate-100 hover:bg-white/10 text-left cursor-pointer">Download from the internet</button>
+          <div class="my-1 border-t border-white/10"></div>
+          <button id="btnClear" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-rose-300 hover:bg-rose-500/10 text-left cursor-pointer">Clear OS</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="statusMsg" class="hidden mt-7 text-xs text-slate-400 fade-in"></div>
+  </main>
+
+  <div id="downloadModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <h2 class="text-sm font-medium">Download from the internet</h2>
+        <button id="closeDl" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-1 cursor-pointer">&times;</button>
+      </div>
+      <form id="dlForm" class="p-5 space-y-4">
+        <input id="dlUrl" type="url" required placeholder="https://example.com/os.zip or index.html" autocomplete="off" spellcheck="false"
+          class="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/40 font-mono" />
+        <div id="dlError" class="hidden text-xs text-rose-300 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-400/20"></div>
+        <div class="flex justify-end gap-2">
+          <button id="cancelDl" type="button" class="px-4 py-2 rounded-full text-xs text-slate-300 hover:bg-white/10 cursor-pointer">Cancel</button>
+          <button id="submitDl" type="submit" class="btn-primary px-5 py-2 rounded-full text-xs font-semibold cursor-pointer">Download</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sandbox preview fallback ONLY (used when sw.js cannot register; zero floating controls) -->
+  <iframe id="sandboxPreview" title="OS Preview" class="hidden fixed inset-0 z-50 w-screen h-screen border-0 bg-white"></iframe>
+
+  <script>
+    const DEFAULT_OS_URL = ''; // Set your default OS .zip or .html URL here
+
+    (() => {
+      const DB = 'local-site-host', STORE = 'files';
+      const MIME = {
+        html:'text/html;charset=utf-8',htm:'text/html;charset=utf-8',css:'text/css;charset=utf-8',
+        js:'text/javascript;charset=utf-8',mjs:'text/javascript;charset=utf-8',cjs:'text/javascript;charset=utf-8',
+        json:'application/json;charset=utf-8',webmanifest:'application/manifest+json;charset=utf-8',
+        svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',
+        webp:'image/webp',avif:'image/avif',ico:'image/x-icon',woff:'font/woff',woff2:'font/woff2',
+        ttf:'font/ttf',otf:'font/otf',wasm:'application/wasm',txt:'text/plain;charset=utf-8',
+        xml:'application/xml;charset=utf-8',csv:'text/csv;charset=utf-8',pdf:'application/pdf',
+        mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',map:'application/json'
+      };
+      const IGNORE = /(^|\/)(__MACOSX(\/|$)|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
+
+      const $ = id => document.getElementById(id);
+      const btnStart = $('btnStart'), statusMsg = $('statusMsg');
+      const uploadMenu = $('uploadMenu'), manageMenu = $('manageMenu');
+      const downloadModal = $('downloadModal'), dlUrl = $('dlUrl'), dlError = $('dlError'), submitDl = $('submitDl');
+      const sandboxPreview = $('sandboxPreview'), dragOverlay = $('dragOverlay');
+
+      let mem = new Map(), useMem = false, swReady = false, filesMeta = [], clearArmed = false, clearTimer = null, blobUrls = [], dragDepth = 0;
+
+      const mimeOf = p => MIME[(p.split(/[?#]/)[0].split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+      const norm = p => String(p || '').replace(/\\/g, '/').replace(/^(\/|\.\/*)+/, '').replace(/\/{2,}/g, '/');
+      const fmtBytes = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+      const stripRoot = items => {
+        if (!items.length || !items.every(i => i.path.includes('/'))) return items;
+        const root = items[0].path.split('/')[0];
+        return root && items.every(i => i.path.startsWith(root + '/')) ? items.map(i => ({ ...i, path: i.path.slice(root.length + 1) })) : items;
+      };
+      const pickEntry = list =>
+        list.find(f => f.path.toLowerCase() === 'index.html')?.path ||
+        list.find(f => f.path.toLowerCase() === 'index.htm')?.path ||
+        list.filter(f => /\.html?$/i.test(f.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length || a.path.localeCompare(b.path))[0]?.path ||
+        list[0]?.path;
+
+      const setMsg = (txt, isErr = false) => {
+        if (!txt) { statusMsg.classList.add('hidden'); return; }
+        statusMsg.textContent = txt;
+        statusMsg.className = `mt-7 text-xs fade-in ${isErr ? 'text-rose-300' : 'text-slate-400'}`;
+      };
+
+      const openDB = () => new Promise((res, rej) => {
+        if (!('indexedDB' in window)) return rej(new Error('No IndexedDB'));
+        const r = indexedDB.open(DB, 1);
+        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'path' }); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+
+      async function saveAll(records) {
+        if (!useMem) {
+          try {
+            const db = await openDB();
+            await new Promise((res, rej) => {
+              const tx = db.transaction(STORE, 'readwrite'), s = tx.objectStore(STORE);
+              s.clear();
+              records.forEach(r => s.put(r));
+              tx.oncomplete = res;
+              tx.onerror = () => rej(tx.error);
+            });
+            return;
+          } catch (_) { useMem = true; }
+        }
+        mem.clear();
+        records.forEach(r => mem.set(r.path, r));
+      }
+
+      async function getAllRecords() {
+        if (useMem) return [...mem.values()];
+        try {
+          const db = await openDB();
+          return await new Promise((res, rej) => {
+            const r = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+            r.onsuccess = () => res(r.result || []);
+            r.onerror = () => rej(r.error);
+          });
+        } catch (_) { useMem = true; return []; }
+      }
+
+      async function clearDB() {
+        if (useMem) { mem.clear(); return; }
+        try {
+          const db = await openDB();
+          await new Promise((res, rej) => {
+            const tx = db.transaction(STORE, 'readwrite');
+            tx.objectStore(STORE).clear();
+            tx.oncomplete = res;
+            tx.onerror = () => rej(tx.error);
+          });
+        } catch (_) { mem.clear(); }
+      }
+
+      async function registerSW() {
+        const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && !isLocal)) return false;
+        try {
+          const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+          if (navigator.serviceWorker.controller || reg.active) { swReady = true; return true; }
+          await new Promise(res => {
+            const w = reg.installing || reg.waiting;
+            if (!w) return res();
+            w.addEventListener('statechange', () => { if (w.state === 'activated') { swReady = true; res(); } });
+            setTimeout(res, 1500);
+          });
+          swReady = Boolean(navigator.serviceWorker.controller || reg.active);
+          return swReady;
+        } catch (_) { return false; }
+      }
+
+      async function refresh() {
+        const recs = await getAllRecords();
+        filesMeta = recs.map(r => ({ path: r.path, size: r.size || r.buffer?.byteLength || 0 }));
+        const has = filesMeta.length > 0;
+        $('emptyActions').classList.toggle('hidden', has);
+        $('loadedActions').classList.toggle('hidden', !has);
+        if (has) {
+          const total = filesMeta.reduce((a, f) => a + f.size, 0);
+          setMsg(`${filesMeta.length} file${filesMeta.length === 1 ? '' : 's'} · ${fmtBytes(total)} · ${pickEntry(filesMeta)}`);
+        } else {
+          manageMenu.classList.add('hidden');
+          setMsg('');
+        }
+      }
+
+      const isZipBuf = buf => {
+        if (!buf || buf.byteLength < 4) return false;
+        const b = new Uint8Array(buf, 0, 4);
+        return b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7);
+      };
+
+      async function saveZipBuffer(buffer) {
+        if (!window.JSZip) throw new Error('JSZip unavailable.');
+        const zip = await JSZip.loadAsync(buffer);
+        const raw = [];
+        zip.forEach((p, e) => { const n = norm(p); if (!e.dir && n && !IGNORE.test(n)) raw.push({ path: n, e }); });
+        if (!raw.length) throw new Error('ZIP archive is empty.');
+        const records = [];
+        for (const item of stripRoot(raw)) {
+          const b = await item.e.async('arraybuffer');
+          records.push({ path: item.path, buffer: b, type: mimeOf(item.path), size: b.byteLength });
+        }
+        await saveAll(records);
+        await refresh();
+      }
+
+      async function saveItems(items) {
+        const clean = items.map(i => ({ path: norm(i.path), file: i.file })).filter(i => i.path && !IGNORE.test(i.path));
+        if (!clean.length) return;
+        const records = [];
+        for (const i of stripRoot(clean)) {
+          const b = await i.file.arrayBuffer();
+          records.push({ path: i.path, buffer: b, type: mimeOf(i.path), size: b.byteLength });
+        }
+        await saveAll(records);
+        await refresh();
+      }
+
+      async function fetchRemoteOS(rawUrl) {
+        let u;
+        try {
+          u = new URL(rawUrl.trim());
+          if (!/^https?:$/.test(u.protocol)) throw 0;
+        } catch (_) { throw new Error('Enter a valid http:// or https:// URL.'); }
+
+        let resp;
+        try { resp = await fetch(u.href); }
+        catch (_) { throw new Error('Fetch failed — remote server may block CORS or be unreachable.'); }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText || 'Error'}`);
+
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        const buf = await resp.arrayBuffer();
+        if (!buf.byteLength) throw new Error('Downloaded file is empty.');
+
+        if (/\.zip$/i.test(u.pathname) || ct.includes('zip') || isZipBuf(buf)) {
+          await saveZipBuffer(buf);
+        } else {
+          await saveAll([{ path: 'index.html', buffer: buf, type: 'text/html;charset=utf-8', size: buf.byteLength }]);
+          await refresh();
+        }
+      }
+
+      async function launch() {
+        if (!filesMeta.length) {
+          if (!DEFAULT_OS_URL.trim()) {
+            setMsg('Set DEFAULT_OS_URL in index.html, or use Upload OS / Download from the internet.', true);
+            return;
+          }
+          btnStart.disabled = true;
+          btnStart.textContent = 'Downloading…';
+          try {
+            await fetchRemoteOS(DEFAULT_OS_URL);
+          } catch (err) {
+            setMsg(err.message || 'Default OS download failed.', true);
+            btnStart.disabled = false;
+            btnStart.textContent = 'Start';
+            return;
+          }
+          btnStart.disabled = false;
+          btnStart.textContent = 'Start';
+        }
+
+        if (swReady || await registerSW()) {
+          window.location.href = '/run/';
+          return;
+        }
+
+        // Sandbox preview fallback (no floating controls; press Esc to exit)
+        blobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
+        blobUrls = [];
+        const recs = await getAllRecords();
+        const map = new Map(), urls = new Map();
+        for (const r of recs) {
+          map.set(r.path, r);
+          const u = URL.createObjectURL(new Blob([r.buffer || ''], { type: r.type || mimeOf(r.path) }));
+          blobUrls.push(u);
+          urls.set(r.path, u);
+        }
+        const entry = pickEntry(recs);
+        if (!entry || !map.has(entry)) return;
+        const resolveRef = (base, ref) => {
+          const t = ref.trim();
+          if (/^(https?:|data:|blob:|mailto:|#|javascript:)/i.test(t)) return null;
+          const clean = t.split(/[?#]/)[0];
+          if (!clean) return null;
+          if (clean.startsWith('/')) return norm(clean.slice(1));
+          const parts = base.split('/'); parts.pop();
+          for (const seg of clean.split('/')) {
+            if (!seg || seg === '.') continue;
+            if (seg === '..') parts.pop(); else parts.push(seg);
+          }
+          return parts.join('/');
+        };
+        let html = new TextDecoder().decode(map.get(entry).buffer || new ArrayBuffer(0));
+        html = html.replace(/(href|src|poster)=(['"])([^'"]+)\2/gi, (m, a, q, r) => {
+          const p = resolveRef(entry, r);
+          return p && urls.has(p) ? `${a}=${q}${urls.get(p)}${q}` : m;
+        });
+        sandboxPreview.srcdoc = html;
+        sandboxPreview.classList.remove('hidden');
+        try { sandboxPreview.requestFullscreen?.(); } catch (_) {}
+      }
+
+      async function walkDrop(items) {
+        const out = [];
+        async function walk(entry, pre = '') {
+          if (entry.isFile) {
+            out.push({ path: pre + entry.name, file: await new Promise((res, rej) => entry.file(res, rej)) });
+          } else if (entry.isDirectory) {
+            const reader = entry.createReader();
+            let batch;
+            do {
+              batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+              for (const c of batch) await walk(c, pre + entry.name + '/');
+            } while (batch.length);
+          }
+        }
+        for (const it of items) { const e = it.webkitGetAsEntry?.(); if (e) await walk(e); }
+        return out;
+      }
+
+      // Wire events
+      btnStart.addEventListener('click', launch);
+      $('btnUpload').addEventListener('click', e => { e.stopPropagation(); uploadMenu.classList.toggle('hidden'); });
+      $('btnManage').addEventListener('click', e => { e.stopPropagation(); manageMenu.classList.toggle('hidden'); });
+
+      document.querySelectorAll('[data-pick]').forEach(btn => btn.addEventListener('click', () => {
+        uploadMenu.classList.add('hidden');
+        manageMenu.classList.add('hidden');
+        const map = { zip: 'inputZip', html: 'inputHtml', folder: 'inputFolder' };
+        const inp = $(map[btn.dataset.pick]);
+        inp.value = '';
+        inp.click();
+      }));
+
+      $('inputZip').addEventListener('change', async e => {
+        const f = e.target.files?.[0];
+        if (f) try { await saveZipBuffer(await f.arrayBuffer()); } catch (err) { setMsg(err.message, true); }
+      });
+      $('inputHtml').addEventListener('change', async e => {
+        const f = e.target.files?.[0];
+        if (f) { const b = await f.arrayBuffer(); await saveAll([{ path: 'index.html', buffer: b, type: 'text/html;charset=utf-8', size: b.byteLength }]); await refresh(); }
+      });
+      $('inputFolder').addEventListener('change', async e => {
+        const files = [...(e.target.files || [])];
+        if (files.length) await saveItems(files.map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
+      });
+
+      const openDl = () => { uploadMenu.classList.add('hidden'); manageMenu.classList.add('hidden'); dlError.classList.add('hidden'); downloadModal.classList.remove('hidden'); setTimeout(() => dlUrl.focus(), 30); };
+      const closeDl = () => { downloadModal.classList.add('hidden'); dlError.classList.add('hidden'); };
+      $('btnDownload').addEventListener('click', openDl);
+      $('btnManageDl').addEventListener('click', openDl);
+      $('closeDl').addEventListener('click', closeDl);
+      $('cancelDl').addEventListener('click', closeDl);
+      downloadModal.addEventListener('click', e => { if (e.target === downloadModal) closeDl(); });
+      $('dlForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        dlError.classList.add('hidden');
+        submitDl.disabled = true; submitDl.textContent = 'Downloading…';
+        try { await fetchRemoteOS(dlUrl.value); dlUrl.value = ''; closeDl(); }
+        catch (err) { dlError.textContent = err.message; dlError.classList.remove('hidden'); }
+        finally { submitDl.disabled = false; submitDl.textContent = 'Download'; }
+      });
+
+      $('btnClear').addEventListener('click', async e => {
+        if (!clearArmed) {
+          clearArmed = true; e.currentTarget.textContent = 'Confirm clear?';
+          clearTimeout(clearTimer);
+          clearTimer = setTimeout(() => { clearArmed = false; $('btnClear').textContent = 'Clear OS'; }, 2500);
+          return;
+        }
+        clearTimeout(clearTimer); clearArmed = false; e.currentTarget.textContent = 'Clear OS';
+        await clearDB(); await refresh();
+      });
+
+      document.addEventListener('click', e => {
+        if (!uploadMenu.contains(e.target) && e.target !== $('btnUpload')) uploadMenu.classList.add('hidden');
+        if (!manageMenu.contains(e.target) && !e.target.closest('#btnManage')) manageMenu.classList.add('hidden');
+      });
+
+      window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; dragOverlay.classList.add('active'); });
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('dragleave', e => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; dragOverlay.classList.remove('active'); } });
+      window.addEventListener('drop', async e => {
+        e.preventDefault(); dragDepth = 0; dragOverlay.classList.remove('active');
+        try {
+          const files = [...(e.dataTransfer?.files || [])];
+          if (files.length === 1 && /\.zip$/i.test(files[0].name)) return await saveZipBuffer(await files[0].arrayBuffer());
+          if (files.length === 1 && /\.html?$/i.test(files[0].name)) {
+            const b = await files[0].arrayBuffer();
+            await saveAll([{ path: 'index.html', buffer: b, type: 'text/html;charset=utf-8', size: b.byteLength }]);
+            return await refresh();
+          }
+          const walked = e.dataTransfer?.items ? await walkDrop(e.dataTransfer.items) : [];
+          await saveItems(walked.length ? walked : files.map(f => ({ path: f.name, file: f })));
+        } catch (err) { setMsg(err.message, true); }
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          uploadMenu.classList.add('hidden');
+          manageMenu.classList.add('hidden');
+          closeDl();
+          if (!sandboxPreview.classList.contains('hidden')) {
+            sandboxPreview.classList.add('hidden');
+            sandboxPreview.srcdoc = '';
+            document.exitFullscreen?.().catch(() => {});
+          }
+        }
+      });
+
+      registerSW();
+      refresh();
+    })();
+  </script>
+</body>
+</html>
