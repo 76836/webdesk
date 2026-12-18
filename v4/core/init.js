@@ -6,9 +6,9 @@ const RECENT_LAUNCHES_KEY = 'WebDesk_recent_launches';
 const MAX_RECENT_LAUNCHES = 5;
 const LAUNCHER_SORT_KEY = 'WebDesk_launcher_sort';
 
-const SETTINGS_APP_URL = new URL('../apps/settings', import.meta.url).href;
-const FILES_APP_URL = new URL('../apps/files', import.meta.url).href;
-const APPMAKER_APP_URL = new URL('../apps/appmaker', import.meta.url).href;
+const SETTINGS_APP_URL = new URL('../apps/settings.html', import.meta.url).href;
+const FILES_APP_URL = new URL('../apps/files.html', import.meta.url).href;
+const APPMAKER_APP_URL = new URL('../apps/appmaker.html', import.meta.url).href;
 
 let launcherState = {
     filteredAppIds: [],
@@ -444,7 +444,7 @@ class WebDesk {
         this.appManager.registerApp('games', {
             title: 'Games Launcher',
             url: 'https://76836.github.io/games?embed=true',
-            iconUrl: 'https://76836.github.io/webdesk/v4/apps/icons/games-launcher.svg',
+            iconUrl: new URL('../apps/icons/games-launcher.svg', import.meta.url).href,
             pinned: true,
             gamesMode: true
         });
@@ -467,6 +467,16 @@ class WebDesk {
         } else if (event.data?.type === 'unregisterApp') {
             const { appId } = event.data;
             this.appManager.unregisterApp(appId);
+        } else if (event.data?.type === 'openApp') {
+            const { appId, config } = event.data;
+            const resolved = this.windowManager.appConfigs.get(appId) || config;
+            if (appId && resolved) {
+                if (!this.windowManager.appConfigs.has(appId)) {
+                    this.appManager.registerApp(appId, resolved);
+                }
+                this.windowManager.createWindow(appId, resolved);
+                saveRecentLaunch(appId);
+            }
         }
     }
 }

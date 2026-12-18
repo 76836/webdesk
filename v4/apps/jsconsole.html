@@ -6,41 +6,62 @@
     <title>JavaScript Console</title>
     <style>
         :host, .wd-native-body, html, body {
-            font-family: 'Courier New', monospace !important;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
             margin: 0 !important;
-            background-color: #000 !important;
-            color: #0f0 !important;
+            padding: 10px 12px !important;
+            background-color: #0d1117 !important;
+            color: #7ee787 !important;
             overflow-wrap: break-word;
             overflow-x: hidden;
-            font-size: 0.75rem !important;
+            font-size: 13px !important;
+            line-height: 1.5;
             height: 100%;
             width: 100%;
+            box-sizing: border-box;
+            cursor: text;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(139, 148, 158, 0.45) #0d1117;
         }
-        html, body { height: 100vh; width: 100vw; }
+        :host::-webkit-scrollbar, html::-webkit-scrollbar, body::-webkit-scrollbar { width: 8px; height: 8px; }
+        :host::-webkit-scrollbar-track, html::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: #0d1117; }
+        :host::-webkit-scrollbar-thumb, html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background: rgba(139, 148, 158, 0.42); border-radius: 999px; }
         #terminal {
             width: 100%;
             white-space: pre-wrap;
-            color: #0f0;
-            font-family: 'Courier New', monospace;
-            font-size: 0.75rem;
+            color: #7ee787;
+            font-family: inherit;
+            font-size: inherit;
+        }
+        .prompt-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .prompt-prefix {
+            color: #58a6ff;
+            font-weight: 600;
+            user-select: none;
         }
         #input {
+            flex: 1;
             outline: none;
             border: none;
             width: 100%;
-            font-family: 'Courier New', monospace;
-            background-color: #000;
-            color: #00f;
+            font-family: inherit;
+            background-color: transparent;
+            color: #e6edf3;
+            caret-color: #7ee787;
             margin: 0;
-            font-size: 0.75rem;
-            display: block;
+            padding: 0;
+            font-size: inherit;
         }
     </style>
 </head>
-<body onclick="document.getElementById('input').focus();">
+<body onclick="if(!String(window.getSelection?.()||'').trim()) document.getElementById('input').focus();">
 
 <div id="terminal"></div>
-<input id="input" type="text" autofocus autocomplete="off" spellcheck="false">
+<div class="prompt-line"><span class="prompt-prefix">js&gt;</span><input id="input" type="text" autofocus autocomplete="off" spellcheck="false" aria-label="JavaScript prompt"></div>
 
 <script>
 (function () {

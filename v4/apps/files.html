@@ -7,9 +7,10 @@
   <title>WebDesk Files</title>
   <style>
     :root {
-      --bg: rgba(0,0,0,0.75);
-      --panel: rgba(0,0,0,0.75);
-      --surface: #1c1c22;
+      color-scheme: dark;
+      --bg: rgba(12, 16, 22, 0.25);
+      --panel: rgba(20, 25, 36, 0.35);
+      --surface: #1d2230;
       --border: rgba(255, 255, 255, 0.07);
       --hover: rgba(255, 255, 255, 0.05);
       --active: rgba(59, 130, 246, 0.12);
@@ -48,7 +49,9 @@
     #sidebar {
       width: 240px;
       background: var(--panel);
-      border-right: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
       display: flex;
       flex-direction: column;
       flex-shrink: 0
@@ -619,13 +622,99 @@
       transform: translateX(-50%) translateY(0)
     }
 
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(160, 185, 220, 0.35) rgba(12, 16, 22, 0.65);
+    }
+
     ::-webkit-scrollbar {
-      width: 5px
+      width: 7px;
+      height: 7px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(12, 16, 22, 0.65);
     }
 
     ::-webkit-scrollbar-thumb {
-      background: var(--border);
-      border-radius: 3px
+      background: rgba(160, 185, 220, 0.35);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(190, 215, 245, 0.55);
+    }
+
+    #name-dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 550;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #name-dialog-backdrop.open {
+      display: flex;
+    }
+
+    #name-dialog {
+      width: min(360px, 100%);
+      background: #1a202c;
+      border: 1px solid rgba(190, 210, 255, 0.22);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #name-dialog h4 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    #name-dialog-input {
+      width: 100%;
+      background: #0f131b;
+      border: 1px solid rgba(190, 210, 255, 0.25);
+      border-radius: 8px;
+      padding: 8px 11px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    #name-dialog-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(0, 153, 153, 0.25);
+    }
+
+    .name-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .nd-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .nd-btn.primary {
+      background: var(--blue);
+      border-color: transparent;
+      color: #fff;
     }
 
     @media(max-width:680px) {
@@ -658,6 +747,46 @@
         display: flex !important
       }
     }
+
+    .item-install-btn {
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(37, 255, 255, 0.42);
+      background: rgba(37, 255, 255, 0.14);
+      color: #b8ffff;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .item-install-btn:hover {
+      background: rgba(37, 255, 255, 0.24);
+      border-color: rgba(37, 255, 255, 0.72);
+      transform: translateY(-1px);
+    }
+    .file-list .item-install-btn {
+      margin-top: 0;
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+    #m-install {
+      display: none;
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 255, 255, 0.45);
+      background: rgba(37, 255, 255, 0.16);
+      color: #c8ffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    #m-install:hover { background: rgba(37, 255, 255, 0.26); }
   </style>
 </head>
 
@@ -815,6 +944,7 @@
         <option value="image">Image</option>
         <option value="json">JSON</option>
       </select>
+      <button id="m-install" onclick="installPreviewSiopk()" title="Install .siopk package">Install App</button>
       <button class="btn-icon" onclick="downloadPreview()" title="Download">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -844,8 +974,20 @@
     </div>
   </div>
 
+  <div id="name-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="name-dialog-title">
+    <form id="name-dialog">
+      <h4 id="name-dialog-title">New File</h4>
+      <input type="text" id="name-dialog-input" autocomplete="off" spellcheck="false">
+      <div class="name-dialog-actions">
+        <button type="button" class="nd-btn" id="name-dialog-cancel">Cancel</button>
+        <button type="submit" class="nd-btn primary" id="name-dialog-ok">Create</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast"></div>
 
+  <script src="../core/siloxane.js"></script>
   <script>
     const IC = {
       folder: `<svg viewBox="0 0 24 24" fill="rgba(59,130,246,.18)" stroke="#3b82f6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
@@ -991,7 +1133,7 @@
       grid.className = ST.layout === 'grid' ? 'file-grid' : 'file-list';
       if (!items.length) { grid.innerHTML = `<div class="empty"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><p>Nothing here yet.</p></div>`; updateUsage(); return; }
       const isL = ST.layout === 'list';
-      grid.innerHTML = items.map(it => { const displayName = getItemDisplayName(it); const ext = (displayName.includes('.') ? displayName.split('.').pop() : '').toLowerCase(); const ico = it.type === 'folder' ? IC.folder : IC.file(ext); const meta = it.type === 'folder' ? `${it.children?.length || 0} items` : it.size >= 1024 ? (it.size / 1024).toFixed(1) + ' KB' : it.size + ' B'; const date = it.date ? new Date(it.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''; return `<div class="item${ST.sel.has(it.id) ? ' selected' : ''}" data-id="${it.id}" draggable="true"><div class="item-icon">${ico}</div><div class="item-name" title="${it.name}">${displayName}</div><div class="item-meta">${meta}</div>${isL ? `<div class="item-date">${date}</div>` : ''}${it.starred ? `<div class="star-dot">${IC.star}</div>` : ''}</div>`; }).join('');
+      grid.innerHTML = items.map(it => { const displayName = getItemDisplayName(it); const ext = (displayName.includes('.') ? displayName.split('.').pop() : '').toLowerCase(); const ico = it.type === 'folder' ? IC.folder : IC.file(ext); const isSiopk = it.type === 'file' && ext === 'siopk'; const meta = it.type === 'folder' ? `${it.children?.length || 0} items` : it.size >= 1024 ? (it.size / 1024).toFixed(1) + ' KB' : it.size + ' B'; const date = it.date ? new Date(it.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''; const installBtn = isSiopk ? `<button type="button" class="item-install-btn" onclick="event.stopPropagation();installSiopkFile('${it.id}')" title="Install Siloxane package">Install</button>` : ''; return `<div class="item${ST.sel.has(it.id) ? ' selected' : ''}" data-id="${it.id}" draggable="true"><div class="item-icon">${ico}</div><div class="item-name" title="${it.name}">${displayName}</div><div class="item-meta">${meta}</div>${isL ? `<div class="item-date">${date}</div>` : ''}${installBtn}${it.starred ? `<div class="star-dot">${IC.star}</div>` : ''}</div>`; }).join('');
       grid.querySelectorAll('.item').forEach(el => { const id = el.dataset.id; el.addEventListener('click', e => { e.stopPropagation(); clickItem(e, id); }); el.addEventListener('dblclick', () => openItem(id)); el.addEventListener('contextmenu', e => itemCtx(e, id)); el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', id); const fileItem = fs()[id]; if (fileItem?.type === 'file') { e.dataTransfer.setData('application/x-webdesk-file', JSON.stringify({ drive: ST.drive, id })); const content = fileItem.content || ''; if (content && content.startsWith('data:')) e.dataTransfer.setData('text/uri-list', content); } ST.clip = { action: 'move', id, src: ST.drive }; }); el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-over'); }); el.addEventListener('dragleave', () => el.classList.remove('drag-over')); el.addEventListener('drop', e => drop(e, id)); });
       updateUsage();
     }
@@ -1031,9 +1173,96 @@
     function selectAll() { getVisible().forEach(i => ST.sel.add(i.id)); render(); }
     function getVisible() { const f = fs(), cur = f[ST.path[ST.path.length - 1]]; if (ST.view === 'all') return (cur?.children || []).map(id => f[id]).filter(i => i && !i.trash); if (ST.view === 'starred') return Object.values(f).filter(i => i.starred && !i.trash && i.id !== 'root'); return Object.values(f).filter(i => i.trash); }
 
+    // ── Inline name dialog (avoids blocked native prompt() in iframes) ──
+    let _nameDialogResolve = null;
+    function askName({ title, defaultValue = '', confirmLabel = 'Create' }) {
+      const backdrop = document.getElementById('name-dialog-backdrop');
+      const form = document.getElementById('name-dialog');
+      const input = document.getElementById('name-dialog-input');
+      const okBtn = document.getElementById('name-dialog-ok');
+      const cancelBtn = document.getElementById('name-dialog-cancel');
+      document.getElementById('name-dialog-title').textContent = title;
+      okBtn.textContent = confirmLabel;
+      input.value = defaultValue;
+      backdrop.classList.add('open');
+      setTimeout(() => { input.focus(); input.select(); }, 20);
+      return new Promise((resolve) => {
+        const done = (val) => {
+          backdrop.classList.remove('open');
+          form.onsubmit = null;
+          cancelBtn.onclick = null;
+          backdrop.onclick = null;
+          input.onkeydown = null;
+          _nameDialogResolve = null;
+          resolve(val);
+        };
+        _nameDialogResolve = done;
+        form.onsubmit = (ev) => { ev.preventDefault(); const v = input.value.trim(); if (v) done(v); };
+        cancelBtn.onclick = () => done(null);
+        backdrop.onclick = (ev) => { if (ev.target === backdrop) done(null); };
+        input.onkeydown = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); done(null); } };
+      });
+    }
+
+    function uniqueChildName(f, pid, base, ext = '') {
+      const existing = new Set((f[pid]?.children || []).map(cid => f[cid]?.name?.toLowerCase()).filter(Boolean));
+      const candidate = base + ext;
+      if (!existing.has(candidate.toLowerCase())) return candidate;
+      let n = 2;
+      while (existing.has((`${base}-${n}${ext}`).toLowerCase())) n++;
+      return `${base}-${n}${ext}`;
+    }
+
+    function ensureCurrentFolder() {
+      const f = fs();
+      if (ST.view !== 'all') {
+        ST.view = 'all';
+        document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'all'));
+      }
+      const pid = ST.path[ST.path.length - 1];
+      if (!f[pid] || f[pid].type !== 'folder') {
+        ST.path = ST.drive === 'local' ? ['root', 'home'] : ['root'];
+      }
+      const targetId = ST.path[ST.path.length - 1];
+      if (!Array.isArray(f[targetId].children)) f[targetId].children = [];
+      return { f, pid: targetId };
+    }
+
     // ── File Ops ──
-    function createFolder() { closeNewDrop(); const name = prompt('Folder name:', 'New Folder'); if (!name) return; const f = fs(), pid = ST.path[ST.path.length - 1], id = 'f_' + Date.now(); f[id] = { id, name, type: 'folder', children: [], parentId: pid, starred: false, trash: false, date: Date.now() }; f[pid].children.push(id); saveFs(f); render(); toast('Folder created'); }
-    function createTextFile() { closeNewDrop(); const name = prompt('File name:', 'untitled.txt'); if (!name) return; const f = fs(), pid = ST.path[ST.path.length - 1], id = 'f_' + Date.now(); f[id] = { id, name, type: 'file', content: '', size: 0, parentId: pid, starred: false, trash: false, date: Date.now() }; f[pid].children.push(id); saveFs(f); render(); toast('File created'); setTimeout(() => openItem(id), 80); }
+    async function createFolder() {
+      closeNewDrop();
+      const { f, pid } = ensureCurrentFolder();
+      const def = uniqueChildName(f, pid, 'New Folder');
+      const name = await askName({ title: 'New Folder', defaultValue: def, confirmLabel: 'Create' });
+      if (!name) return;
+      const id = 'f_' + Date.now();
+      f[id] = { id, name, type: 'folder', children: [], parentId: pid, starred: false, trash: false, date: Date.now() };
+      f[pid].children.push(id);
+      saveFs(f);
+      render();
+      toast('Folder created');
+    }
+    async function createTextFile() {
+      closeNewDrop();
+      const { f, pid } = ensureCurrentFolder();
+      const def = uniqueChildName(f, pid, 'untitled', '.txt');
+      const name = await askName({ title: 'New Text File', defaultValue: def, confirmLabel: 'Create & Edit' });
+      if (!name) return;
+      const finalName = name.includes('.') ? name : name + '.txt';
+      const id = 'f_' + Date.now();
+      f[id] = { id, name: finalName, type: 'file', content: '', size: 0, parentId: pid, starred: false, trash: false, date: Date.now() };
+      f[pid].children.push(id);
+      ST.sel.clear();
+      ST.sel.add(id);
+      saveFs(f);
+      render();
+      toast(`Created ${finalName}`);
+      setTimeout(() => {
+        openItem(id);
+        const ta = document.getElementById('prev-text');
+        if (ta) ta.focus();
+      }, 60);
+    }
 
     function importFiles(files, onDone) {
       const list = [...files]; if (!list.length) return;
@@ -1064,7 +1293,7 @@
     function openItem(id) { const f = fs(), it = f[id]; if (!it) return; if (it.type === 'folder') { ST.path.push(id); ST.sel.clear(); render(); } else showModal(it); }
     function deleteItems(ids) { const f = fs(); let p = 0, t = 0; ids.forEach(id => { const it = f[id]; if (!it || id === 'root') return; if (it.trash || ST.view === 'trash') { if (it.parentId && f[it.parentId]) f[it.parentId].children = f[it.parentId].children.filter(c => c !== id); delete f[id]; p++; } else { it.trash = true; t++; } }); ST.sel.clear(); saveFs(f); render(); if (p) toast(`Deleted ${p} item${p > 1 ? 's' : ''}`); else toast(`${t} item${t > 1 ? 's' : ''} moved to Trash`); }
     function restoreItems(ids) { const f = fs(); ids.forEach(id => { if (f[id]) f[id].trash = false; }); ST.sel.clear(); saveFs(f); render(); toast('Restored'); }
-    function renameItem(id) { const f = fs(), it = f[id]; if (!it) return; const name = prompt('Rename:', it.name); if (!name || name === it.name) return; it.name = name; saveFs(f); render(); toast('Renamed'); }
+    async function renameItem(id) { const f = fs(), it = f[id]; if (!it) return; const name = await askName({ title: 'Rename', defaultValue: it.name, confirmLabel: 'Save' }); if (!name || name === it.name) return; it.name = name; saveFs(f); render(); toast('Renamed'); }
     function toggleStar(id) { const f = fs(); if (f[id]) f[id].starred = !f[id].starred; saveFs(f); render(); }
     function downloadFile(id) { const f = fs(), it = f[id]; if (!it || it.type !== 'file') return; const a = document.createElement('a'); a.href = it.content; a.download = getItemDisplayName(it); document.body.appendChild(a); a.click(); a.remove(); }
 
@@ -1149,6 +1378,7 @@
     <button class="ctx-item" onclick="ST.clip={action:'copy',id:'${id}',src:ST.drive};hideCtx();toast('Copied')">${CI.copy} Copy</button>
     <button class="ctx-item" onclick="ST.clip={action:'cut',id:'${id}',src:ST.drive};hideCtx();toast('Cut')">${CI.cut} Cut</button>
     ${it.type === 'file' ? `<button class="ctx-item" onclick="downloadFile('${id}');hideCtx()">${CI.dl} Download</button>` : ''}
+    ${it.type === 'file' && (it.name || '').toLowerCase().endsWith('.siopk') ? `<button class="ctx-item success" onclick="installSiopkFile('${id}');hideCtx()">${CI.restore} Install (.siopk)</button>` : ''}
     ${it.type === 'file' ? `<button class="ctx-item" onclick="setAsWallpaper('${id}');hideCtx()">${CI.star} Set as Wallpaper</button>` : ''}
     <div class="ctx-div"></div>
     <button class="ctx-item" onclick="toggleStar('${id}');hideCtx()">${starIco} ${it.starred ? 'Unstar' : 'Star'}</button>
@@ -1171,7 +1401,7 @@
     function emptyTrash() { if (!confirm('Permanently delete everything in Trash?')) return; const f = fs(); Object.keys(f).forEach(k => { if (f[k].trash && k !== 'root') delete f[k]; }); saveFs(f); render(); toast('Trash emptied'); }
 
     // ── Preview ──
-    function showModal(it) { prevItem = it; document.getElementById('m-title').textContent = it.name; document.getElementById('modal').style.display = 'flex'; document.getElementById('m-fmt').value = 'auto'; renderPreview(); }
+    function showModal(it) { prevItem = it; document.getElementById('m-title').textContent = it.name; const instBtn = document.getElementById('m-install'); if (instBtn) instBtn.style.display = (it.name || '').toLowerCase().endsWith('.siopk') ? 'inline-flex' : 'none'; document.getElementById('modal').style.display = 'flex'; document.getElementById('m-fmt').value = 'auto'; renderPreview(); }
     function closeModal() { document.getElementById('modal').style.display = 'none'; prevItem = null; }
     function renderPreview() {
       if (!prevItem) return;
@@ -1194,6 +1424,56 @@
     }
     function saveEdited() { if (!prevItem) return; const v = document.getElementById('prev-text').value; const f = fs(); f[prevItem.id].content = v; f[prevItem.id].size = v.length; saveFs(f); render(); }
     function downloadPreview() { if (prevItem) downloadFile(prevItem.id); }
+
+    // ── Siloxane (.siopk) Install Shortcut ──
+    function contentToArrayBuffer(content) {
+      if (content instanceof ArrayBuffer) return content;
+      if (ArrayBuffer.isView(content)) return content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength);
+      const str = String(content || '');
+      if (str.startsWith('data:')) {
+        const idx = str.indexOf(',');
+        const meta = str.slice(0, idx);
+        const body = str.slice(idx + 1);
+        if (meta.includes(';base64')) {
+          const bin = atob(body);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return bytes.buffer;
+        }
+        return new TextEncoder().encode(decodeURIComponent(body)).buffer;
+      }
+      return new TextEncoder().encode(str).buffer;
+    }
+
+    async function installSiopkFile(id) {
+      const it = fs()[id];
+      if (!it || it.type !== 'file') return;
+      if (!window.WebDeskSiloxane) {
+        toast('Siloxane runtime not available');
+        return;
+      }
+      toast('Installing ' + it.name + '…');
+      try {
+        const buf = contentToArrayBuffer(it.content);
+        const result = await window.WebDeskSiloxane.installFromBuffer(buf);
+        const app = window.WebDeskSiloxane.webdeskAppRecord(result.cfg, result.mode);
+        let apps = [];
+        try { apps = JSON.parse(localStorage.getItem('WebDesk_custom_apps') || '[]'); } catch (_) {}
+        const updated = apps.filter(a => a.id !== app.id);
+        updated.push(app);
+        localStorage.setItem('WebDesk_custom_apps', JSON.stringify(updated));
+        try { window.parent.postMessage({ type: 'registerApp', app }, '*'); } catch (_) {}
+        toast('Installed “' + (result.cfg?.name || it.name) + '” to App Launcher');
+      } catch (err) {
+        const msg = (err && err.message) ? err.message : String(err);
+        toast('Install failed: ' + msg.slice(0, 72));
+        console.error('[Files .siopk install]', err);
+      }
+    }
+
+    function installPreviewSiopk() {
+      if (prevItem) installSiopkFile(prevItem.id);
+    }
 
     // ── Toast ──
     let _tt;

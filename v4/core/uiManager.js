@@ -62,7 +62,7 @@ class UIManager {
     }
 
     setupEventListeners() {
-        this.elements.launcherButton?.addEventListener('click', () => {
+        const toggleLauncher = () => {
             const isOpen = this.elements.launcher?.classList.contains('hidden');
             this.setLauncherVisibility(Boolean(isOpen));
 
@@ -74,11 +74,25 @@ class UIManager {
             if (isOpen && searchInput) {
                 searchInput.focus();
             }
+        };
+        this.elements.launcherButton?.addEventListener('click', toggleLauncher);
+        this.elements.launcherButton?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleLauncher();
+            }
         });
 
-        this.elements.statusArea?.addEventListener('click', () => {
+        const toggleQuickSettings = () => {
             const isOpening = this.elements.quickSettings?.classList.contains('hidden');
             this.setQuickSettingsVisibility(Boolean(isOpening));
+        };
+        this.elements.statusArea?.addEventListener('click', toggleQuickSettings);
+        this.elements.statusArea?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleQuickSettings();
+            }
         });
 
         document.addEventListener('click', (e) => {

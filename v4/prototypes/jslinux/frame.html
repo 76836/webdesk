@@ -7,24 +7,35 @@
   <title>JSLinux frame</title>
   <style>
     :root { color-scheme: dark; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; background: #080b10; color: #d5deea; overflow: hidden; }
-    #term_wrap { width: 100%; height: 100%; min-height: 0; display: block; padding: 0; }
-    #term_container { width: 100%; height: calc(100% - 34px); min-height: 0; overflow: auto; background: #06080c; }
-    .term { font-family: monospace, courier, fixed; font-weight: normal; font-variant-ligatures: none; color: #f0f0f0; background: #000; line-height: normal; overflow: hidden; white-space: nowrap; }
-    .term_content a { color: inherit; text-decoration: none; }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: rgba(148, 168, 198, 0.38) #0c0f16; }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track { background: #0c0f16; }
+    *::-webkit-scrollbar-thumb { background: rgba(148, 168, 198, 0.36); border-radius: 999px; border: 2px solid #0c0f16; }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(185, 205, 232, 0.56); }
+    html, body { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; background: #0c0f16; color: #e2e8f0; overflow: hidden !important; }
+    #term_wrap { position: fixed; inset: 0; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 0; background: #0c0f16; overflow: hidden; }
+    #term_container { position: relative; flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: #0c0f16; padding: 12px 14px; cursor: text; border: 0 !important; outline: 0 !important; box-sizing: border-box; }
+    .term { width: 100% !important; height: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; font-weight: 400; font-size: 13.5px !important; font-variant-ligatures: none; color: #e6edf5 !important; background: #0c0f16 !important; line-height: 1.42 !important; overflow: hidden; white-space: nowrap; border: 0 !important; outline: 0 !important; }
+    .term_content { background: #0c0f16 !important; color: #e6edf5 !important; }
+    .term_content a { color: #79c0ff; text-decoration: none; }
     .term_content a:hover { text-decoration: underline; }
-    .term_cursor { color: #000; background: #00ff00; }
-    .term_char_size { display: inline-block; visibility: hidden; position: absolute; top: 0; left: -1000px; padding: 0; }
-    .term_textarea { position: absolute; top: 0; left: 0; width: 0; height: 0; padding: 0; border: 0; margin: 0; opacity: 0; resize: none; }
-    .term_scrollbar { position: relative; float: right; height: 100%; }
-    .term_track { height: 100%; width: 13px; position: relative; padding: 0 1px; }
-    .term_thumb { background: #64748b; height: 20px; width: 8px; cursor: pointer; overflow: hidden; position: absolute; top: 0; left: 3px; }
-    #term_bar { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-top: 1px solid #253143; color: #a7b4c6; font: 12px system-ui,sans-serif; }
-    #term_bar label { cursor: pointer; }
-    #files { max-width: 220px; }
-    #net_progress { width: 110px; height: 10px; }
-    #frame_alert { position: absolute; z-index: 5; left: 8px; right: 8px; top: 8px; padding: 9px 11px; border: 1px solid #8a5b28; border-radius: 8px; background: #241a0e; color: #ffdca3; font: 12px/1.4 system-ui,sans-serif; display: none; }
+    .term_cursor { color: #05161e !important; background: #25ffff !important; border-radius: 2px; }
+    .term_char_size { display: inline-block; visibility: hidden; position: fixed; top: 0; left: -1000px; padding: 0; pointer-events: none; }
+    .term_textarea { position: fixed !important; top: 0 !important; left: 0 !important; width: 1px; height: 1px; padding: 0; border: 0; margin: 0; opacity: 0; resize: none; pointer-events: none; }
+    .term_scrollbar { position: relative; float: right; height: 100%; width: 10px; background: transparent; }
+    .term_track { height: 100%; width: 10px; position: relative; padding: 0; }
+    .term_thumb { background: rgba(148, 168, 198, 0.36); height: 24px; width: 6px; border-radius: 999px; cursor: pointer; overflow: hidden; position: absolute; top: 0; left: 2px; transition: background-color 0.15s ease; }
+    .term_thumb:hover { background: rgba(185, 205, 232, 0.6); }
+    #term_bar { flex: 0 0 auto; min-height: 36px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-top: 1px solid rgba(190, 210, 255, 0.12); background: #121722; color: #9ab0cc; font: 11.5px system-ui, -apple-system, sans-serif; flex-wrap: wrap; }
+    #term_bar label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: #b7c8de; }
+    #files { max-width: 240px; font-size: 11px; color: #9ab0cc; }
+    #files::file-selector-button { border: 1px solid rgba(190, 210, 255, 0.25); background: #1c2434; color: #e2e8f0; padding: 3px 10px; margin-right: 8px; border-radius: 6px; font: 500 11px system-ui, sans-serif; cursor: pointer; }
+    #files::file-selector-button:hover { background: #263147; border-color: rgba(37, 255, 255, 0.5); }
+    #net_progress { width: 96px; height: 6px; appearance: none; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.08); border: 0; }
+    #net_progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.08); border-radius: 999px; }
+    #net_progress::-webkit-progress-value { background: #25ffff; border-radius: 999px; }
+    #frame_status { margin-left: auto; color: #8da2be; font-size: 11px; }
+    #frame_alert { position: absolute; z-index: 5; left: 10px; right: 10px; top: 10px; padding: 9px 12px; border: 1px solid #8a5b28; border-radius: 8px; background: #241a0e; color: #ffdca3; font: 12px/1.4 system-ui, sans-serif; display: none; }
     #copyright { display: none; }
   </style>
 </head>
@@ -50,7 +61,7 @@
       alert.textContent = 'JSLinux runtime issue: ' + text;
       alert.style.display = 'block';
       document.getElementById('frame_status').textContent = 'Runtime issue — see notice';
-      try { parent.postMessage({ type: 'webdesk-jslinux-frame-error', message: text }, location.origin); } catch (_) {}
+      try { parent.postMessage({ type: 'webdesk-jslinux-frame-error', message: text }, (location.protocol === 'file:' || location.origin === 'null') ? '*' : location.origin); } catch (_) {}
     }
 
     window.addEventListener('error', (event) => {
@@ -90,7 +101,7 @@
       };
       window.__webdeskJslinuxFrameReady = true;
       document.getElementById('frame_status').textContent = 'Virtual network ready; waiting for Start';
-      parent.postMessage({ type: 'webdesk-jslinux-frame-ready' }, location.origin);
+      parent.postMessage({ type: 'webdesk-jslinux-frame-ready' }, (location.protocol === 'file:' || location.origin === 'null') ? '*' : location.origin);
     } catch (error) {
       showIssue(error?.message || error);
       window.__webdeskJslinuxFrameReady = false;

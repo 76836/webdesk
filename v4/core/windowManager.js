@@ -104,6 +104,8 @@ class WindowManager {
         this.nextZIndex = 100;
         this.appConfigs = new Map();
         this.pinnedApps = [];
+        this.cascadeIndex = 0;
+        this.activeWindowId = null;
         this.resizeManager = new WindowResizeManager(this);
         
         // Create snap preview element
@@ -156,9 +158,12 @@ class WindowManager {
         taskbarIcon.className = 'shelf-item';
         taskbarIcon.dataset.appId = id;
         taskbarIcon.title = config.title;
+        taskbarIcon.setAttribute('role', 'button');
+        taskbarIcon.setAttribute('tabindex', '0');
+        taskbarIcon.setAttribute('aria-label', config.title || id);
         this.setTaskbarIcon(taskbarIcon, config);
 
-        taskbarIcon.onclick = () => {
+        const activateIcon = () => {
             const appConfig = this.appConfigs.get(id) || config;
             if (!appConfig) return;
             if (this.openWindows.has(id)) {
@@ -167,6 +172,13 @@ class WindowManager {
                 this.createWindow(id, appConfig);
             }
         };
+        taskbarIcon.onclick = activateIcon;
+        taskbarIcon.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                activateIcon();
+            }
+        });
 
         taskbarIcon.addEventListener('contextmenu', (event) => {
             event.preventDefault();
@@ -179,10 +191,50 @@ class WindowManager {
         return taskbarIcon;
     }
 
+    getNextWindowPosition() {
+        const stepX = 34;
+        const stepY = 28;
+        const baseX = 56;
+        const baseY = 36;
+        const maxSteps = Math.max(4, Math.min(8, Math.floor((window.innerWidth - 420) / stepX)));
+        const idx = this.cascadeIndex % Math.max(1, maxSteps);
+        this.cascadeIndex += 1;
+        let left = baseX + idx * stepX;
+        let top = baseY + idx * stepY;
+        const maxLeft = Math.max(20, window.innerWidth - 360);
+        const maxTop = Math.max(20, window.innerHeight - 260);
+        if (left > maxLeft) left = baseX + ((idx * stepX) % Math.max(stepX, maxLeft - baseX));
+        if (top > maxTop) top = baseY + ((idx * stepY) % Math.max(stepY, maxTop - baseY));
+        return { left: Math.round(left), top: Math.round(top) };
+    }
+
+    syncTaskbarIndicators() {
+        document.querySelectorAll('.shelf-item[data-app-id]').forEach((icon) => {
+            const id = icon.dataset.appId;
+            const win = this.openWindows.get(id);
+            icon.classList.toggle('running', Boolean(win));
+            icon.classList.toggle('minimized', Boolean(win && win.state === 'minimized'));
+            icon.classList.toggle('active-app', Boolean(win && win.state === 'open' && id === this.activeWindowId));
+            icon.setAttribute('aria-pressed', win && win.state === 'open' && id === this.activeWindowId ? 'true' : 'false');
+        });
+        this.openWindows.forEach((win, id) => {
+            win.element.classList.toggle('active', win.state === 'open' && id === this.activeWindowId);
+        });
+    }
+
+    focusWindow(id) {
+        const win = this.openWindows.get(id);
+        if (!win || win.state !== 'open') return;
+        win.element.style.zIndex = ++this.nextZIndex;
+        this.activeWindowId = id;
+        this.syncTaskbarIndicators();
+    }
+
     createWindow(id, config) {
         const existingWindow = this.openWindows.get(id);
         if (existingWindow) {
             if (existingWindow.state === 'minimized') this.restoreWindow(id);
+            else this.focusWindow(id);
             return;
         }
 
@@ -211,11 +263,12 @@ class WindowManager {
         sz = sz || {};
         const w = sz.width || '800px';
         const h = sz.height || '600px';
+        const pos = this.getNextWindowPosition();
         Object.assign(windowEl.style, {
             width: typeof w === 'number' ? w + 'px' : w,
             height: typeof h === 'number' ? h + 'px' : h,
-            left: '50px',
-            top: '50px',
+            left: pos.left + 'px',
+            top: pos.top + 'px',
             display: 'flex',
             zIndex: ++this.nextZIndex
         });
@@ -249,6 +302,8 @@ class WindowManager {
             native: !!config.WDNative
         });
 
+        this.activeWindowId = id;
+        this.syncTaskbarIndicators();
         this.setupWindowEvents(id);
         this.resizeManager.setupResizeHandlers(windowEl);
 
@@ -569,7 +624,7 @@ class WindowManager {
         };
 
         const focusWin = () => {
-            if (win.state === 'open') el.style.zIndex = ++this.nextZIndex;
+            if (win.state === 'open') this.focusWindow(id);
         };
         el.addEventListener('mousedown', focusWin);
         el.addEventListener('touchstart', focusWin, { passive: true });
@@ -1064,6 +1119,13 @@ class WindowManager {
         win.state = 'minimized';
         win.element.style.display = 'none';
         win.taskbarIcon.classList.remove('active');
+        if (this.activeWindowId === id) {
+            const openIds = [...this.openWindows.entries()]
+                .filter(([, w]) => w.state === 'open')
+                .sort((a, b) => (+b[1].element.style.zIndex || 0) - (+a[1].element.style.zIndex || 0));
+            this.activeWindowId = openIds.length ? openIds[0][0] : null;
+        }
+        this.syncTaskbarIndicators();
     }
 
     restoreWindow(id) {
@@ -1071,8 +1133,7 @@ class WindowManager {
         if (!win) return;
         win.state = 'open';
         win.element.style.display = 'flex';
-        win.element.style.zIndex = ++this.nextZIndex;
-        win.taskbarIcon.classList.add('active');
+        this.focusWindow(id);
     }
 
     closeWindow(id) {
@@ -1110,6 +1171,13 @@ class WindowManager {
             win.taskbarIcon.remove();
         }
         this.openWindows.delete(id);
+        if (this.activeWindowId === id) {
+            const openIds = [...this.openWindows.entries()]
+                .filter(([, w]) => w.state === 'open')
+                .sort((a, b) => (+b[1].element.style.zIndex || 0) - (+a[1].element.style.zIndex || 0));
+            this.activeWindowId = openIds.length ? openIds[0][0] : null;
+        }
+        this.syncTaskbarIndicators();
     }
 
     toggleWindow(id) {
@@ -1130,6 +1198,7 @@ class WindowManager {
 
     setTaskbarIcon(element, config) {
         element.title = config.title || element.title;
+        element.setAttribute('aria-label', config.title || element.dataset.appId || 'App');
         if (config.iconUrl) {
             const img = document.createElement('img');
             img.src = config.iconUrl;
