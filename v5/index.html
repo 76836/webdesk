@@ -4,6 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WebDeskOS 2027</title>
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -65,6 +70,21 @@
       background: rgba(11,13,20,.88); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
       border: 1px solid rgba(255,255,255,.12); box-shadow: 0 28px 80px rgba(0,0,0,.78);
     }
+    .toggle-track {
+      width: 34px; height: 20px; border-radius: 999px;
+      background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.16);
+      position: relative; transition: background .2s ease, border-color .2s ease;
+    }
+    .toggle-thumb {
+      width: 14px; height: 14px; border-radius: 999px; background: #fff;
+      position: absolute; top: 2px; left: 2px; transition: transform .2s ease;
+      box-shadow: 0 1px 4px rgba(0,0,0,.45);
+    }
+    input:checked + .toggle-track {
+      background: linear-gradient(90deg, #6366f1, #a855f7);
+      border-color: rgba(168,85,247,.55);
+    }
+    input:checked + .toggle-track .toggle-thumb { transform: translateX(14px); }
     #dragOverlay { opacity: 0; pointer-events: none; transition: opacity .18s ease; background: rgba(0,0,0,.8); backdrop-filter: blur(12px); }
     #dragOverlay.active { opacity: 1; }
     .fade-in { animation: fadeIn .2s ease-out; }
@@ -123,9 +143,16 @@
           <button id="btnClear" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] text-rose-300 hover:bg-rose-500/10 text-left cursor-pointer">Clear OS</button>
         </div>
       </div>
+
+      <!-- Subtle CORS Headers Toggle (persisted in IndexedDB meta store, default ON) -->
+      <label class="mt-2 inline-flex items-center gap-2.5 text-xs text-slate-400 hover:text-slate-200 transition cursor-pointer select-none">
+        <span>CORS headers</span>
+        <input id="corsToggle" type="checkbox" checked class="sr-only" />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
     </div>
 
-    <div id="statusMsg" class="hidden mt-7 text-xs text-slate-400 max-w-md fade-in"></div>
+    <div id="statusMsg" class="hidden mt-6 text-xs text-slate-400 max-w-md fade-in"></div>
   </main>
 
   <div id="downloadModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
@@ -150,8 +177,8 @@
     const DEFAULT_OS_URL = ''; // Set your default OS .zip or .html URL here
 
     (() => {
-      const DB = 'local-site-host', STORE = 'files';
-      const BASE_PATH = new URL('./', location.href).pathname; // e.g. '/webdesk/v5/' or '/'
+      const DB = 'local-site-host', DB_VER = 2, STORE = 'files', META = 'meta';
+      const BASE_PATH = new URL('./', location.href).pathname;
       const MIME = {
         html:'text/html;charset=utf-8',htm:'text/html;charset=utf-8',css:'text/css;charset=utf-8',
         js:'text/javascript;charset=utf-8',mjs:'text/javascript;charset=utf-8',cjs:'text/javascript;charset=utf-8',
@@ -165,12 +192,12 @@
       const IGNORE = /(^|\/)(__MACOSX(\/|$)|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 
       const $ = id => document.getElementById(id);
-      const btnStart = $('btnStart'), statusMsg = $('statusMsg');
+      const btnStart = $('btnStart'), statusMsg = $('statusMsg'), corsToggle = $('corsToggle');
       const uploadMenu = $('uploadMenu'), manageMenu = $('manageMenu');
       const downloadModal = $('downloadModal'), dlUrl = $('dlUrl'), dlError = $('dlError'), submitDl = $('submitDl');
       const dragOverlay = $('dragOverlay');
 
-      let mem = new Map(), useMem = false, filesMeta = [], clearArmed = false, clearTimer = null, dragDepth = 0;
+      let mem = new Map(), memCors = true, useMem = false, filesMeta = [], clearArmed = false, clearTimer = null, dragDepth = 0;
 
       const mimeOf = p => MIME[(p.split(/[?#]/)[0].split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
       const norm = p => String(p || '').replace(/\\/g, '/').replace(/^(\/|\.\/*)+/, '').replace(/\/{2,}/g, '/');
@@ -189,16 +216,49 @@
       const setMsg = (txt, isErr = false) => {
         if (!txt) { statusMsg.classList.add('hidden'); return; }
         statusMsg.textContent = txt;
-        statusMsg.className = `mt-7 text-xs max-w-md fade-in ${isErr ? 'text-rose-300' : 'text-slate-400'}`;
+        statusMsg.className = `mt-6 text-xs max-w-md fade-in ${isErr ? 'text-rose-300' : 'text-slate-400'}`;
       };
 
       const openDB = () => new Promise((res, rej) => {
         if (!('indexedDB' in window)) return rej(new Error('No IndexedDB'));
-        const r = indexedDB.open(DB, 1);
-        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'path' }); };
+        const r = indexedDB.open(DB, DB_VER);
+        r.onupgradeneeded = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'path' });
+          if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: 'key' });
+        };
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       });
+
+      async function loadCorsSetting() {
+        if (useMem) { corsToggle.checked = memCors; return; }
+        try {
+          const db = await openDB();
+          const rec = await new Promise((res, rej) => {
+            const r = db.transaction(META, 'readonly').objectStore(META).get('corsHeaders');
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+          });
+          corsToggle.checked = rec ? rec.value !== false : true;
+        } catch (_) {
+          corsToggle.checked = memCors;
+        }
+      }
+
+      async function saveCorsSetting(enabled) {
+        memCors = enabled;
+        if (useMem) return;
+        try {
+          const db = await openDB();
+          await new Promise((res, rej) => {
+            const tx = db.transaction(META, 'readwrite');
+            tx.objectStore(META).put({ key: 'corsHeaders', value: Boolean(enabled) });
+            tx.oncomplete = res;
+            tx.onerror = () => rej(tx.error);
+          });
+        } catch (_) { useMem = true; }
+      }
 
       async function saveAll(records) {
         if (!useMem) {
@@ -243,7 +303,6 @@
         } catch (_) { mem.clear(); }
       }
 
-      // Register ./sw.js scoped to current directory (works at / and /webdesk/v5/)
       async function ensureSwControlling() {
         const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
         if (!('serviceWorker' in navigator)) {
@@ -263,13 +322,11 @@
         await navigator.serviceWorker.ready;
         if (navigator.serviceWorker.controller) return true;
 
-        // Ask the active SW to claim this client immediately, then wait for controllerchange
         reg.active?.postMessage('claim');
-
         return await new Promise((resolve, reject) => {
           const timer = setTimeout(() => {
             navigator.serviceWorker.removeEventListener('controllerchange', onChange);
-            reject(new Error(`sw.js registered at ${BASE_PATH}sw.js but did not take control in time. Reload the page and try again.`));
+            reject(new Error(`sw.js registered at ${BASE_PATH}sw.js but did not take control in time. Reload and try again.`));
           }, 7000);
           function onChange() {
             clearTimeout(timer);
@@ -277,7 +334,6 @@
             resolve(true);
           }
           navigator.serviceWorker.addEventListener('controllerchange', onChange);
-          // Re-check synchronously in case it claimed right between lines
           if (navigator.serviceWorker.controller) {
             clearTimeout(timer);
             navigator.serviceWorker.removeEventListener('controllerchange', onChange);
@@ -286,7 +342,6 @@
         });
       }
 
-      // Pre-register quietly on load when possible
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) {
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
       }
@@ -377,8 +432,6 @@
 
           btnStart.textContent = 'waiting for sw.js';
           await ensureSwControlling();
-
-          // Direct top-level navigation relative to current directory (e.g. /webdesk/v5/run/)
           window.location.href = './run/';
         } catch (err) {
           setMsg(err.message || 'Could not start WebDeskOS.', true);
@@ -408,6 +461,7 @@
 
       // Wire events
       btnStart.addEventListener('click', launch);
+      corsToggle.addEventListener('change', () => saveCorsSetting(corsToggle.checked));
       $('btnUpload').addEventListener('click', e => { e.stopPropagation(); uploadMenu.classList.toggle('hidden'); });
       $('btnManage').addEventListener('click', e => { e.stopPropagation(); manageMenu.classList.toggle('hidden'); });
 
@@ -491,6 +545,7 @@
         }
       });
 
+      loadCorsSetting();
       refresh();
     })();
   </script>
