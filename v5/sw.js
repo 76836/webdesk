@@ -1,4 +1,9 @@
-const DB = 'local-site-host', STORE = 'files', PREFIX = '/run/';
+const DB = 'local-site-host', STORE = 'files';
+const BASE = new URL(self.registration.scope).pathname;
+const BASE_SLASH = BASE.endsWith('/') ? BASE : BASE + '/';
+const RUN_PREFIX = BASE_SLASH + 'run';
+const RUN_DIR = RUN_PREFIX + '/';
+
 const MIME = {
   html:'text/html;charset=utf-8',htm:'text/html;charset=utf-8',css:'text/css;charset=utf-8',
   js:'text/javascript;charset=utf-8',mjs:'text/javascript;charset=utf-8',cjs:'text/javascript;charset=utf-8',
@@ -53,26 +58,27 @@ const respond = rec => new Response(rec.buffer || rec.blob || '', {
 });
 
 const notFound = p => new Response(
-  `<!doctype html><meta charset=utf-8><title>404</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#000;color:#fff;font-family:system-ui,sans-serif"><div style="text-align:center"><h1 style="margin:0 0 8px">404</h1><p style="color:#94a3b8;margin:0 0 16px">${p.replace(/</g,'&lt;')}</p><a href="/" style="color:#a855f7">Back</a></div>`,
+  `<!doctype html><meta charset=utf-8><title>404</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#000;color:#fff;font-family:system-ui,sans-serif"><div style="text-align:center"><h1 style="margin:0 0 8px">404</h1><p style="color:#94a3b8;margin:0 0 16px">${p.replace(/</g,'&lt;')}</p><a href="${BASE_SLASH}" style="color:#a855f7">Back</a></div>`,
   { status: 404, headers: { 'Content-Type': 'text/html;charset=utf-8' } }
 );
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('message', e => { if (e.data === 'claim') e.waitUntil(self.clients.claim()); });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' && req.method !== 'HEAD') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
+  if (url.origin !== self.location.origin) return;
 
-  if (url.pathname === '/run') {
-    e.respondWith(Promise.resolve(Response.redirect(url.origin + PREFIX + url.search + url.hash, 302)));
+  if (url.pathname === RUN_PREFIX) {
+    e.respondWith(Promise.resolve(Response.redirect(url.origin + RUN_DIR + url.search + url.hash, 302)));
     return;
   }
 
-  if (url.pathname.startsWith(PREFIX)) {
-    const raw = decodeURIComponent(url.pathname.slice(PREFIX.length));
+  if (url.pathname.startsWith(RUN_DIR)) {
+    const raw = decodeURIComponent(url.pathname.slice(RUN_DIR.length));
     e.respondWith((async () => {
       try {
         const rec = await findFile(await openDB(), raw);
@@ -84,10 +90,20 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  if (req.referrer.startsWith(url.origin + PREFIX) && url.pathname !== '/' && url.pathname !== '/index.html' && url.pathname !== '/sw.js') {
+  // Fallback for relative-to-base or root-relative assets requested from inside /run/
+  if (
+    req.referrer &&
+    req.referrer.startsWith(url.origin + RUN_DIR) &&
+    url.pathname !== BASE_SLASH &&
+    url.pathname !== BASE_SLASH + 'index.html' &&
+    url.pathname !== BASE_SLASH + 'sw.js'
+  ) {
+    const rel = url.pathname.startsWith(BASE_SLASH)
+      ? url.pathname.slice(BASE_SLASH.length)
+      : url.pathname.slice(1);
     e.respondWith((async () => {
       try {
-        const rec = await findFile(await openDB(), decodeURIComponent(url.pathname.slice(1)));
+        const rec = await findFile(await openDB(), decodeURIComponent(rel));
         if (rec) return respond(rec);
       } catch (_) {}
       return fetch(req);

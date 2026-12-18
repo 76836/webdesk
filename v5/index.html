@@ -52,6 +52,7 @@
       box-shadow: inset 0 1px 0 #fff, 0 20px 52px -10px rgba(168,85,247,.45), 0 4px 14px rgba(0,0,0,.65);
     }
     .btn-primary:active:not(:disabled) { transform: scale(.99); }
+    .btn-primary:disabled { opacity: .75; cursor: wait; }
     .btn-glass {
       background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.035));
       color: rgba(241,245,249,.94); border: 1px solid rgba(255,255,255,.16);
@@ -124,7 +125,7 @@
       </div>
     </div>
 
-    <div id="statusMsg" class="hidden mt-7 text-xs text-slate-400 fade-in"></div>
+    <div id="statusMsg" class="hidden mt-7 text-xs text-slate-400 max-w-md fade-in"></div>
   </main>
 
   <div id="downloadModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
@@ -145,14 +146,12 @@
     </div>
   </div>
 
-  <!-- Sandbox preview fallback ONLY (used when sw.js cannot register; zero floating controls) -->
-  <iframe id="sandboxPreview" title="OS Preview" class="hidden fixed inset-0 z-50 w-screen h-screen border-0 bg-white"></iframe>
-
   <script>
     const DEFAULT_OS_URL = ''; // Set your default OS .zip or .html URL here
 
     (() => {
       const DB = 'local-site-host', STORE = 'files';
+      const BASE_PATH = new URL('./', location.href).pathname; // e.g. '/webdesk/v5/' or '/'
       const MIME = {
         html:'text/html;charset=utf-8',htm:'text/html;charset=utf-8',css:'text/css;charset=utf-8',
         js:'text/javascript;charset=utf-8',mjs:'text/javascript;charset=utf-8',cjs:'text/javascript;charset=utf-8',
@@ -169,9 +168,9 @@
       const btnStart = $('btnStart'), statusMsg = $('statusMsg');
       const uploadMenu = $('uploadMenu'), manageMenu = $('manageMenu');
       const downloadModal = $('downloadModal'), dlUrl = $('dlUrl'), dlError = $('dlError'), submitDl = $('submitDl');
-      const sandboxPreview = $('sandboxPreview'), dragOverlay = $('dragOverlay');
+      const dragOverlay = $('dragOverlay');
 
-      let mem = new Map(), useMem = false, swReady = false, filesMeta = [], clearArmed = false, clearTimer = null, blobUrls = [], dragDepth = 0;
+      let mem = new Map(), useMem = false, filesMeta = [], clearArmed = false, clearTimer = null, dragDepth = 0;
 
       const mimeOf = p => MIME[(p.split(/[?#]/)[0].split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
       const norm = p => String(p || '').replace(/\\/g, '/').replace(/^(\/|\.\/*)+/, '').replace(/\/{2,}/g, '/');
@@ -184,13 +183,13 @@
       const pickEntry = list =>
         list.find(f => f.path.toLowerCase() === 'index.html')?.path ||
         list.find(f => f.path.toLowerCase() === 'index.htm')?.path ||
-        list.filter(f => /\.html?$/i.test(f.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length || a.path.localeCompare(b.path))[0]?.path ||
+        list.filter(f => /\.html?$/i.test(f.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length || a.path.localeCompare(b))[0]?.path ||
         list[0]?.path;
 
       const setMsg = (txt, isErr = false) => {
         if (!txt) { statusMsg.classList.add('hidden'); return; }
         statusMsg.textContent = txt;
-        statusMsg.className = `mt-7 text-xs fade-in ${isErr ? 'text-rose-300' : 'text-slate-400'}`;
+        statusMsg.className = `mt-7 text-xs max-w-md fade-in ${isErr ? 'text-rose-300' : 'text-slate-400'}`;
       };
 
       const openDB = () => new Promise((res, rej) => {
@@ -244,21 +243,52 @@
         } catch (_) { mem.clear(); }
       }
 
-      async function registerSW() {
+      // Register ./sw.js scoped to current directory (works at / and /webdesk/v5/)
+      async function ensureSwControlling() {
         const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-        if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && !isLocal)) return false;
+        if (!('serviceWorker' in navigator)) {
+          throw new Error('Service Workers are not supported in this browser or preview.');
+        }
+        if (location.protocol !== 'https:' && !isLocal) {
+          throw new Error('Service Workers require https:// or http://localhost.');
+        }
+
+        let reg;
         try {
-          const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-          if (navigator.serviceWorker.controller || reg.active) { swReady = true; return true; }
-          await new Promise(res => {
-            const w = reg.installing || reg.waiting;
-            if (!w) return res();
-            w.addEventListener('statechange', () => { if (w.state === 'activated') { swReady = true; res(); } });
-            setTimeout(res, 1500);
-          });
-          swReady = Boolean(navigator.serviceWorker.controller || reg.active);
-          return swReady;
-        } catch (_) { return false; }
+          reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+        } catch (err) {
+          throw new Error(`Could not register ./sw.js (${err.message || 'blocked'}). Make sure sw.js is beside index.html.`);
+        }
+
+        await navigator.serviceWorker.ready;
+        if (navigator.serviceWorker.controller) return true;
+
+        // Ask the active SW to claim this client immediately, then wait for controllerchange
+        reg.active?.postMessage('claim');
+
+        return await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+            reject(new Error(`sw.js registered at ${BASE_PATH}sw.js but did not take control in time. Reload the page and try again.`));
+          }, 7000);
+          function onChange() {
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+            resolve(true);
+          }
+          navigator.serviceWorker.addEventListener('controllerchange', onChange);
+          // Re-check synchronously in case it claimed right between lines
+          if (navigator.serviceWorker.controller) {
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+            resolve(true);
+          }
+        });
+      }
+
+      // Pre-register quietly on load when possible
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
       }
 
       async function refresh() {
@@ -334,64 +364,28 @@
       }
 
       async function launch() {
-        if (!filesMeta.length) {
-          if (!DEFAULT_OS_URL.trim()) {
-            setMsg('Set DEFAULT_OS_URL in index.html, or use Upload OS / Download from the internet.', true);
-            return;
-          }
-          btnStart.disabled = true;
-          btnStart.textContent = 'Downloading…';
-          try {
+        btnStart.disabled = true;
+        try {
+          if (!filesMeta.length) {
+            if (!DEFAULT_OS_URL.trim()) {
+              setMsg('Set DEFAULT_OS_URL in index.html, or use Upload OS / Download from the internet.', true);
+              return;
+            }
+            btnStart.textContent = 'Downloading…';
             await fetchRemoteOS(DEFAULT_OS_URL);
-          } catch (err) {
-            setMsg(err.message || 'Default OS download failed.', true);
-            btnStart.disabled = false;
-            btnStart.textContent = 'Start';
-            return;
           }
+
+          btnStart.textContent = 'waiting for sw.js';
+          await ensureSwControlling();
+
+          // Direct top-level navigation relative to current directory (e.g. /webdesk/v5/run/)
+          window.location.href = './run/';
+        } catch (err) {
+          setMsg(err.message || 'Could not start WebDeskOS.', true);
+        } finally {
           btnStart.disabled = false;
           btnStart.textContent = 'Start';
         }
-
-        if (swReady || await registerSW()) {
-          window.location.href = '/run/';
-          return;
-        }
-
-        // Sandbox preview fallback (no floating controls; press Esc to exit)
-        blobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
-        blobUrls = [];
-        const recs = await getAllRecords();
-        const map = new Map(), urls = new Map();
-        for (const r of recs) {
-          map.set(r.path, r);
-          const u = URL.createObjectURL(new Blob([r.buffer || ''], { type: r.type || mimeOf(r.path) }));
-          blobUrls.push(u);
-          urls.set(r.path, u);
-        }
-        const entry = pickEntry(recs);
-        if (!entry || !map.has(entry)) return;
-        const resolveRef = (base, ref) => {
-          const t = ref.trim();
-          if (/^(https?:|data:|blob:|mailto:|#|javascript:)/i.test(t)) return null;
-          const clean = t.split(/[?#]/)[0];
-          if (!clean) return null;
-          if (clean.startsWith('/')) return norm(clean.slice(1));
-          const parts = base.split('/'); parts.pop();
-          for (const seg of clean.split('/')) {
-            if (!seg || seg === '.') continue;
-            if (seg === '..') parts.pop(); else parts.push(seg);
-          }
-          return parts.join('/');
-        };
-        let html = new TextDecoder().decode(map.get(entry).buffer || new ArrayBuffer(0));
-        html = html.replace(/(href|src|poster)=(['"])([^'"]+)\2/gi, (m, a, q, r) => {
-          const p = resolveRef(entry, r);
-          return p && urls.has(p) ? `${a}=${q}${urls.get(p)}${q}` : m;
-        });
-        sandboxPreview.srcdoc = html;
-        sandboxPreview.classList.remove('hidden');
-        try { sandboxPreview.requestFullscreen?.(); } catch (_) {}
       }
 
       async function walkDrop(items) {
@@ -494,15 +488,9 @@
           uploadMenu.classList.add('hidden');
           manageMenu.classList.add('hidden');
           closeDl();
-          if (!sandboxPreview.classList.contains('hidden')) {
-            sandboxPreview.classList.add('hidden');
-            sandboxPreview.srcdoc = '';
-            document.exitFullscreen?.().catch(() => {});
-          }
         }
       });
 
-      registerSW();
       refresh();
     })();
   </script>
