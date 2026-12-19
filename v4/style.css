@@ -824,6 +824,12 @@ body.light-mode .tailscale-login-link {
     line-height: 1.45;
     overflow-wrap: anywhere;
 }
+.tailscale-storage-note {
+    margin: -3px 0 0;
+    color: rgba(238, 245, 255, 0.62);
+    font-size: 10px;
+    line-height: 1.4;
+}
 .tailscale-actions {
     display: flex;
     flex-wrap: wrap;
@@ -904,6 +910,7 @@ body.light-mode .tailscale-panel {
     color: #172c44;
 }
 body.light-mode .tailscale-message,
+body.light-mode .tailscale-storage-note,
 body.light-mode .tailscale-exit-label {
     color: #455d78;
 }

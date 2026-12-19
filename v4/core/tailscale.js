@@ -1,9 +1,9 @@
 /* Browser-only Tailscale controller and Wisp adapter for Firefox WASM.
-   The private Tailscale state lives only in the worker's memory. */
+   Remembered identity is opt-in and stored by the worker in OPFS. */
 (function () {
   'use strict';
   if (window.WebDeskTailscale) return;
-  const workerURL = new URL('tailscale-worker.js?v=1', document.currentScript.src);
+  const workerURL = new URL('tailscale-worker.js?v=2', document.currentScript.src);
   const WISP_URL = 'wss://webdesk-tailscale.invalid/';
   const listeners = new Set();
   const pending = new Map();
@@ -11,7 +11,7 @@
   const wispBridgeStates = new WeakMap();
   let worker = null;
   let nextRequest = 1;
-  let state = { state: 'idle', loginUrl: null, ip: null, exits: [], selectedExit: '', selectedExitOnline: false, error: null };
+  let state = { state: 'idle', loginUrl: null, ip: null, exits: [], selectedExit: '', selectedExitOnline: false, remembered: false, error: null };
   function status() { return { ...state, exits: state.exits.map((e) => ({ ...e })) }; }
   function emit() { for (const fn of listeners) { try { fn(status()); } catch (error) { console.error('[WebDesk Tailscale] listener failed', error); } } }
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -53,30 +53,79 @@
     const id = nextRequest++;
     return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); target.postMessage({ id, op, ...args }); });
   }
-  async function connect() {
+  function closeWorker(reason = 'Tailscale stopped') {
+    if (!worker) return;
+    const stoppedWorker = worker;
+    stoppedWorker.terminate();
+    if (worker === stoppedWorker) worker = null;
+    for (const request of pending.values()) request.reject(new Error(reason));
+    pending.clear();
+    for (const stream of streams.values()) stream.onClose();
+    streams.clear();
+  }
+  async function requestPersistentStorage() {
+    try {
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        return await navigator.storage.persist();
+      }
+    } catch (_) {}
+    return false;
+  }
+  async function connect(options = {}) {
+    const remember = options === true || options?.remember === true;
+    const persistenceRequest = remember ? requestPersistentStorage() : Promise.resolve(false);
     state = { ...state, state: 'loading', error: null }; emit();
-    try { return await call('connect'); }
+    try {
+      const storageProtected = await persistenceRequest;
+      const result = await call('connect', { remember });
+      state = { ...state, remembered: remember || state.remembered, storageProtected };
+      emit();
+      return result;
+    }
     catch (error) { state = { ...state, state: 'error', error: error.message }; emit(); throw error; }
+  }
+  async function restore() {
+    state = { ...state, state: 'loading', error: null }; emit();
+    try {
+      const result = await call('restore');
+      if (!result) {
+        closeWorker('No saved Tailscale login');
+        state = { state: 'idle', loginUrl: null, ip: null, exits: [], selectedExit: '', selectedExitOnline: false, remembered: false, error: null };
+        emit();
+        return false;
+      }
+      state = { ...state, ...result, remembered: true, error: null };
+      emit();
+      return true;
+    } catch (error) {
+      state = { ...state, state: 'error', remembered: true, error: error.message };
+      emit();
+      throw error;
+    }
   }
   async function setExitNode(address) {
     try { const result = await call('exit', { address }); state = { ...state, ...result, error: null }; emit(); return status(); }
     catch (error) { state = { ...state, error: error.message }; emit(); throw error; }
   }
-  async function disconnect() {
-    let disconnectError = null;
+  async function pause() {
+    let pauseError = null;
     if (worker) {
-      const disconnectingWorker = worker;
-      try { await call('disconnect'); } catch (error) { disconnectError = error; } finally {
-        disconnectingWorker.terminate();
-        if (worker === disconnectingWorker) worker = null;
-        for (const request of pending.values()) request.reject(new Error('Tailscale disconnected'));
-        pending.clear();
-        for (const stream of streams.values()) stream.onClose();
-        streams.clear();
-      }
+      try { await call('pause'); } catch (error) { pauseError = error; }
+      finally { closeWorker('Tailscale paused'); }
     }
-    state = { state: 'idle', loginUrl: null, ip: null, exits: [], selectedExit: '', selectedExitOnline: false, error: null }; emit();
-    if (disconnectError) throw disconnectError;
+    state = { state: 'paused', loginUrl: null, ip: null, exits: [], selectedExit: '', selectedExitOnline: false, remembered: true, error: pauseError?.message || null };
+    emit();
+    if (pauseError) throw pauseError;
+  }
+  async function forgetLogin() {
+    let forgetError = null;
+    if (worker || state.remembered) {
+      try { await call('forget'); } catch (error) { forgetError = error; }
+      finally { closeWorker('Tailscale login forgotten'); }
+    }
+    state = { state: 'idle', loginUrl: null, ip: null, exits: [], selectedExit: '', selectedExitOnline: false, remembered: Boolean(forgetError), error: forgetError?.message || null };
+    emit();
+    if (forgetError) throw forgetError;
   }
   function packet(type, id, payload) {
     const out = new Uint8Array(5 + (payload?.length || 0));
@@ -190,5 +239,7 @@
     wispBridgeStates.delete(targetWindow);
     return true;
   }
-  window.WebDeskTailscale = { status, onChange, connect, setExitNode, disconnect, installWisp, releaseWisp, wispUrl: WISP_URL };
+  window.WebDeskTailscale = { status, onChange, connect, restore, setExitNode, pause, forgetLogin, disconnect: forgetLogin, installWisp, releaseWisp, wispUrl: WISP_URL };
+  // The only route to saved credentials is the user's earlier “Link & remember” choice.
+  queueMicrotask(() => restore().catch(() => {}));
 })();

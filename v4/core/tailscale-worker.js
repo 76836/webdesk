@@ -1,12 +1,16 @@
-/* Tailscale's WebAssembly client runs in its own realm. Its state is deliberately
-   memory-only: a linked session ends when WebDesk is reloaded or closed.
+/* Tailscale's WebAssembly client runs in its own realm. Persistent state is
+   opt-in and stored in OPFS from this dedicated worker. Treat it as a credential.
    Browser client: https://github.com/ai-ecoverse/wasm-tailscale (BSD-3-Clause). */
 'use strict';
 const PACKAGE = 'https://cdn.jsdelivr.net/npm/@ai-ecoverse/wasm-tailscale@1.104.1-13/dist/';
 const store = new Map();
+const STATE_FILE = 'webdesk-tailscale-state.json';
 const connections = new Map();
 let ipn = null;
 let initPromise = null;
+let persistentRoot = null;
+let stateAccess = null;
+let persistentEnabled = false;
 let nextConnection = 1;
 let lastState = 'idle';
 let loginUrl = null;
@@ -23,6 +27,8 @@ function snapshot() {
   const selected = value.exitNode || null;
   return {
     state: value.state || lastState,
+    remembered: persistentEnabled,
+    canRemember: !ipn || persistentEnabled,
     loginUrl: lastState === 'Running' ? null : loginUrl,
     ip: value.self?.addresses?.[0] || null,
     exits: peers.filter((p) => p.exitNodeOption).map((p) => ({
@@ -39,6 +45,78 @@ function snapshot() {
 function emit() { postMessage({ type: 'status', status: snapshot() }); }
 function fail(message) { postMessage({ type: 'failure', message: String(message) }); }
 function check(result) { if (result instanceof Error) throw result; return result; }
+function writePersistentStore() {
+  if (!stateAccess) throw new Error('Persistent Tailscale storage is not open');
+  const bytes = new TextEncoder().encode(JSON.stringify(Array.from(store.entries())));
+  const written = stateAccess.write(bytes, { at: 0 });
+  if (written !== bytes.length) throw new Error('Saved Tailscale state could not be written completely');
+  stateAccess.truncate(bytes.length);
+  stateAccess.flush();
+}
+async function openPersistentStore(create = true) {
+  if (persistentEnabled && stateAccess) return true;
+  if (ipn && !persistentEnabled) {
+    throw new Error('This temporary Tailscale login cannot be remembered. Forget it, then link again with “Link & remember”.');
+  }
+  const storage = self.navigator?.storage;
+  if (!storage || typeof storage.getDirectory !== 'function') {
+    throw new Error('Persistent Tailscale storage is unavailable in this browser. Use “Link Tailscale” for a temporary session.');
+  }
+  const root = await storage.getDirectory();
+  persistentRoot = root;
+  let fileHandle;
+  try { fileHandle = await root.getFileHandle(STATE_FILE, { create }); }
+  catch (error) {
+    if (!create && error?.name === 'NotFoundError') return false;
+    throw new Error('Could not open persistent Tailscale storage: ' + (error?.message || error));
+  }
+  if (typeof fileHandle.createSyncAccessHandle !== 'function') {
+    throw new Error('This browser does not support synchronous worker storage for Tailscale. Use “Link Tailscale” for a temporary session.');
+  }
+  const access = await fileHandle.createSyncAccessHandle();
+  try {
+    const size = access.getSize();
+    if (size > 1024 * 1024) throw new Error('Saved Tailscale state is unexpectedly large');
+    const bytes = new Uint8Array(size);
+    const count = size ? access.read(bytes, { at: 0 }) : 0;
+    if (count !== size) throw new Error('Saved Tailscale state could not be read completely');
+    if (size) {
+      const entries = JSON.parse(new TextDecoder().decode(bytes));
+      if (!Array.isArray(entries) || entries.some((entry) => !Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string' || typeof entry[1] !== 'string')) {
+        throw new Error('Saved Tailscale state has an invalid format');
+      }
+      store.clear();
+      for (const [key, value] of entries) store.set(key, value);
+    } else store.clear();
+    stateAccess = access;
+    persistentEnabled = true;
+    return true;
+  } catch (error) {
+    try { access.close(); } catch (_) {}
+    throw new Error('Could not read saved Tailscale state: ' + (error?.message || error));
+  }
+}
+async function clearPersistentStore() {
+  const root = persistentRoot || await self.navigator?.storage?.getDirectory?.();
+  if (!root) return;
+  let access = stateAccess;
+  if (!access) {
+    try {
+      const file = await root.getFileHandle(STATE_FILE, { create: false });
+      access = await file.createSyncAccessHandle();
+    } catch (error) {
+      if (error?.name === 'NotFoundError') return;
+      throw new Error('Could not open saved Tailscale state to forget it: ' + (error?.message || error));
+    }
+  }
+  try { access.truncate(0); access.flush(); }
+  finally { try { access.close(); } catch (_) {} }
+  stateAccess = null;
+  persistentEnabled = false;
+  store.clear();
+  try { await root.removeEntry(STATE_FILE); }
+  catch (error) { if (error?.name !== 'NotFoundError') throw new Error('Tailscale state was cleared but its empty storage file could not be removed: ' + (error?.message || error)); }
+}
 async function initialize() {
   if (ipn) return ipn;
   if (initPromise) return initPromise;
@@ -56,8 +134,19 @@ async function initialize() {
     }
     if (typeof self.newIPN !== 'function') throw new Error('Tailscale engine did not initialize');
     ipn = check(self.newIPN({
-      hostname: 'webdesk-firefox', ephemeral: true, logUpload: false,
-      stateStorage: { getState: (key) => store.get(key) || '', setState: (key, value) => store.set(key, value) }
+      hostname: 'webdesk-firefox', ephemeral: !persistentEnabled, logUpload: false,
+      stateStorage: {
+        getState: (key) => store.get(key) || '',
+        setState(key, value) {
+          const previous = store.get(key);
+          store.set(key, String(value));
+          try { if (persistentEnabled) writePersistentStore(); }
+          catch (error) {
+            if (previous === undefined) store.delete(key); else store.set(key, previous);
+            throw error;
+          }
+        }
+      }
     }));
     ipn.run({
       notifyState(state) { lastState = state; if (state === 'Running') loginUrl = null; emit(); },
@@ -100,9 +189,20 @@ async function readConnection(id, connection) {
 async function operation(message) {
   switch (message.op) {
     case 'connect': {
+      if (message.remember) await openPersistentStore(true);
       const node = await initialize();
       if (snapshot().state !== 'Running') check(node.login());
       return true;
+    }
+    case 'restore': {
+      if (!self.navigator?.storage || typeof self.navigator.storage.getDirectory !== 'function') return false;
+      if (!await openPersistentStore(false) || store.size === 0) {
+        if (stateAccess) { try { stateAccess.close(); } catch (_) {} }
+        stateAccess = null; persistentEnabled = false; store.clear();
+        return false;
+      }
+      await initialize();
+      return snapshot();
     }
     case 'exit': {
       if (!ipn || snapshot().state !== 'Running') throw new Error('Link Tailscale first');
@@ -161,11 +261,23 @@ async function operation(message) {
       return true;
     }
     case 'close': finishConnection(message.connection); return true;
+    case 'pause':
+      routeVersion++;
+      for (const id of connections.keys()) { finishConnection(id); postMessage({ type: 'closed', connection: id }); }
+      if (stateAccess) stateAccess.flush();
+      loginUrl = null; lastState = 'Paused';
+      emit(); return true;
+    case 'forget':
     case 'disconnect':
       routeVersion++;
-      for (const id of connections.keys()) finishConnection(id);
-      if (ipn) check(ipn.logout());
+      for (const id of connections.keys()) { finishConnection(id); postMessage({ type: 'closed', connection: id }); }
+      let logoutError = null;
+      if (ipn) { try { check(ipn.logout()); } catch (error) { logoutError = error; } }
+      ipn = null;
+      initPromise = null;
       store.clear(); loginUrl = null; lastState = 'idle';
+      await clearPersistentStore();
+      if (logoutError) throw new Error('Tailscale logout failed, but saved local credentials were cleared: ' + (logoutError?.message || logoutError));
       emit(); return true;
     default: throw new Error('Unknown Tailscale operation');
   }

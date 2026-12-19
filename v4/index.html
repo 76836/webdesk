@@ -168,12 +168,15 @@
           <h2 id="tailscale-title">Tailscale</h2>
           <span class="tailscale-state" id="tailscale-state">Not linked</span>
         </div>
-        <p class="tailscale-message" id="tailscale-message" aria-live="polite">Link Tailscale and choose an exit node for WebDesk apps that use its network bridge. The connection stays active until WebDesk reloads.</p>
+        <p class="tailscale-message" id="tailscale-message" aria-live="polite">Link for this session, or choose “Link &amp; remember” to save this browser's Tailscale device identity.</p>
         <div class="tailscale-actions">
           <button class="tailscale-button" id="tailscale-connect" type="button">Link Tailscale</button>
+          <button class="tailscale-button" id="tailscale-remember" type="button">Link &amp; remember</button>
           <a class="tailscale-login-link" id="tailscale-login-link" target="_blank" rel="noopener noreferrer" hidden>Open sign-in page</a>
-          <button class="tailscale-button tailscale-disconnect" id="tailscale-disconnect" type="button" hidden>Disconnect</button>
+          <button class="tailscale-button" id="tailscale-pause" type="button" hidden>Pause</button>
+          <button class="tailscale-button tailscale-disconnect" id="tailscale-disconnect" type="button" hidden>Forget login</button>
         </div>
+        <p class="tailscale-storage-note">Remembering stores a private device key in this site's browser storage, where same-origin code can access it. Use only on a trusted device; clearing WebDesk site data removes it.</p>
         <label class="tailscale-exit-label" for="tailscale-exit-node">Exit node</label>
         <select id="tailscale-exit-node" aria-describedby="tailscale-message" disabled>
           <option value="">Choose an exit node</option>

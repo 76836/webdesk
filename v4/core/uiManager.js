@@ -145,7 +145,9 @@ class QuickSettings {
         this.tailscaleState = this.tailscalePanel.querySelector('#tailscale-state');
         this.tailscaleMessage = this.tailscalePanel.querySelector('#tailscale-message');
         this.tailscaleConnect = this.tailscalePanel.querySelector('#tailscale-connect');
+        this.tailscaleRemember = this.tailscalePanel.querySelector('#tailscale-remember');
         this.tailscaleLoginLink = this.tailscalePanel.querySelector('#tailscale-login-link');
+        this.tailscalePause = this.tailscalePanel.querySelector('#tailscale-pause');
         this.tailscaleDisconnect = this.tailscalePanel.querySelector('#tailscale-disconnect');
         this.tailscaleExitNode = this.tailscalePanel.querySelector('#tailscale-exit-node');
         this.tailscaleBusy = false;
@@ -156,9 +158,38 @@ class QuickSettings {
             this.tailscaleBusy = true;
             this.renderTailscaleStatus(this.tailscale.status());
             try {
-                await this.tailscale.connect();
+                if (this.tailscale.status().remembered) await this.tailscale.restore();
+                else await this.tailscale.connect();
             } catch (error) {
                 this.tailscaleActionError = error?.message || 'Could not start Tailscale.';
+            } finally {
+                this.tailscaleBusy = false;
+                this.renderTailscaleStatus(this.tailscale.status());
+            }
+        });
+
+        this.tailscaleRemember?.addEventListener('click', async () => {
+            this.tailscaleActionError = '';
+            this.tailscaleBusy = true;
+            this.renderTailscaleStatus(this.tailscale.status());
+            try {
+                await this.tailscale.connect({ remember: true });
+            } catch (error) {
+                this.tailscaleActionError = error?.message || 'Could not save this Tailscale login.';
+            } finally {
+                this.tailscaleBusy = false;
+                this.renderTailscaleStatus(this.tailscale.status());
+            }
+        });
+
+        this.tailscalePause?.addEventListener('click', async () => {
+            this.tailscaleActionError = '';
+            this.tailscaleBusy = true;
+            this.renderTailscaleStatus(this.tailscale.status());
+            try {
+                await this.tailscale.pause();
+            } catch (error) {
+                this.tailscaleActionError = error?.message || 'Could not pause Tailscale.';
             } finally {
                 this.tailscaleBusy = false;
                 this.renderTailscaleStatus(this.tailscale.status());
@@ -170,9 +201,9 @@ class QuickSettings {
             this.tailscaleBusy = true;
             this.renderTailscaleStatus(this.tailscale.status());
             try {
-                await this.tailscale.disconnect();
+                await this.tailscale.forgetLogin();
             } catch (error) {
-                this.tailscaleActionError = error?.message || 'Could not disconnect Tailscale.';
+                this.tailscaleActionError = error?.message || 'Could not forget the Tailscale login.';
             } finally {
                 this.tailscaleBusy = false;
                 this.renderTailscaleStatus(this.tailscale.status());
@@ -216,21 +247,25 @@ class QuickSettings {
             NeedsLogin: 'Sign-in needed',
             Starting: 'Connecting…',
             Running: 'Connected',
+            paused: 'Paused',
             error: 'Unavailable'
         };
         this.tailscaleState.textContent = routingReady ? 'Exit node selected' : (labels[state] || 'Tailscale status');
         this.tailscalePanel.dataset.state = state;
         this.tailscalePanel.dataset.routingReady = routingReady ? 'true' : 'false';
 
-        let message = 'Link Tailscale and choose an exit node for WebDesk apps that use its network bridge. The connection stays active until WebDesk reloads.';
+        let message = 'Link for this session, or choose “Link & remember” to save this browser’s Tailscale device identity.';
         if (state === 'loading') message = 'Starting Tailscale…';
         else if (state === 'NeedsLogin') message = 'Sign in to Tailscale to link this device.';
         else if (state === 'Starting') message = 'Connecting to Tailscale…';
         else if (state === 'error') message = 'Tailscale could not be started.';
+        else if (state === 'paused') message = 'Tailscale is paused. The saved device identity is still on this browser; resume to reconnect.';
+        else if (status.remembered && state === 'Running') message = 'This browser’s Tailscale identity is saved. WebDesk apps using the network bridge can route through Tailscale.';
         else if (state === 'Running' && routingReady) message = `WebDesk apps using the network bridge can route through ${selectedExit.name || selectedExit.address}. Tailscale stays active when an app closes.`;
         else if (state === 'Running' && selected && !selectedOnline) message = 'The selected exit node is unavailable; the WebDesk network bridge is not ready.';
         else if (state === 'Running' && exits.length === 0) message = 'Tailscale is connected, but no exit nodes are available for the WebDesk network bridge.';
         else if (state === 'Running') message = 'Tailscale is connected. Choose an exit node for apps using the WebDesk network bridge.';
+        if (status.remembered && status.storageProtected === false) message = 'Saved in browser storage, but the browser did not protect it from automatic eviction. It may be cleared when storage is low.';
 
         const errorText = status.error || this.tailscaleActionError;
         if (errorText) message = String(errorText);
@@ -240,11 +275,19 @@ class QuickSettings {
         this.tailscaleLoginLink.hidden = !loginUrl;
         if (loginUrl) this.tailscaleLoginLink.href = loginUrl;
 
-        const canStart = state === 'idle' || state === 'error';
-        this.tailscaleConnect.hidden = !canStart;
+        const canStart = state === 'idle' || state === 'error' || state === 'paused';
+        this.tailscaleConnect.hidden = !canStart || (status.remembered && state === 'idle');
         this.tailscaleConnect.disabled = this.tailscaleBusy;
-        this.tailscaleConnect.textContent = state === 'error' ? 'Retry Tailscale' : 'Link Tailscale';
-        this.tailscaleDisconnect.hidden = state === 'idle' || state === 'error';
+        this.tailscaleConnect.textContent = status.remembered ? (state === 'paused' ? 'Resume Tailscale' : 'Retry Tailscale') : (state === 'error' ? 'Retry Tailscale' : 'Link Tailscale');
+        if (this.tailscaleRemember) {
+            this.tailscaleRemember.hidden = !canStart || status.remembered || status.canRemember === false;
+            this.tailscaleRemember.disabled = this.tailscaleBusy;
+        }
+        if (this.tailscalePause) {
+            this.tailscalePause.hidden = !status.remembered || ['idle', 'error', 'paused', 'loading'].includes(state);
+            this.tailscalePause.disabled = this.tailscaleBusy;
+        }
+        this.tailscaleDisconnect.hidden = state === 'idle' && !status.remembered;
         this.tailscaleDisconnect.disabled = this.tailscaleBusy;
 
         this.tailscaleExitNode.replaceChildren();
