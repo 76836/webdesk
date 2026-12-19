@@ -474,7 +474,6 @@
       H.on(H.EV.booted, () => {
         setRuntimePhase("running");
         clearBootWatchdog();
-        canvasTransferred = true;
         launchStarted = true;
         setProgress(1);
         hidePolish();
