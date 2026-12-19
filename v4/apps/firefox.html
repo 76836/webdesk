@@ -244,6 +244,27 @@
     let rejectionListener = null;
     let runtimePhase = "loading";
     let disposed = false;
+    const firefoxWasmWorkers = new Set();
+    try {
+      const nativeWorker = window.Worker;
+      const trackedWorker = new Proxy(nativeWorker, {
+        construct(target, args, newTarget) {
+          const worker = Reflect.construct(target, args, newTarget);
+          if (/^em-pthread-/.test(String(args[1]?.name || ""))) {
+            if (disposed) {
+              try { worker.terminate(); } catch (_) {}
+            } else {
+              firefoxWasmWorkers.add(worker);
+            }
+          }
+          return worker;
+        }
+      });
+      window.Worker = trackedWorker;
+      if (window.Worker !== trackedWorker) throw new Error("Worker constructor is not writable");
+    } catch (e) {
+      warn("Firefox WASM workers cannot be tracked; iframe teardown remains the fallback", e);
+    }
 
     function setRuntimePhase(next, detail = "") {
       if (runtimePhase === next && !detail) return;
@@ -268,11 +289,26 @@
       rejectionListener = null;
     }
 
+    function stopFirefoxWasmWorkers() {
+      let terminated = 0;
+      for (const worker of firefoxWasmWorkers) {
+        try {
+          worker.terminate();
+          terminated++;
+        } catch (e) {
+          warn("Firefox WASM worker termination failed", e);
+        }
+      }
+      firefoxWasmWorkers.clear();
+      if (terminated) log("shutdown", "terminated Firefox WASM pthread workers", terminated);
+    }
+
     function dispose() {
       disposed = true;
       setRuntimePhase("disposed");
       clearBootWatchdog();
       stopDiagnostics();
+      stopFirefoxWasmWorkers();
       try { window.WebDeskTailscale?.releaseWisp?.(window); } catch (_) {}
     }
     window.addEventListener("pagehide", dispose, { once: true });
